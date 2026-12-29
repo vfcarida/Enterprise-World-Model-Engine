@@ -36,6 +36,9 @@ extra:
     provider: mike
     default: stable
 
+exclude_docs: |
+  legacy/**
+
 plugins:
   - search
   - mkdocstrings:
@@ -183,6 +186,7 @@ nav:
       - API Reference:
           - Overview: reference/api/index.md
           - Core Primitives: reference/api/core.md
+          - OCEL 2.0, CDA & Causal SCM: reference/api/ocel_cda_causal.md
           - Simulation Engine: reference/api/simulation.md
           - Constraints Engine: reference/api/constraints.md
           - Pluggable Dynamics: reference/api/dynamics.md
@@ -285,6 +289,8 @@ nav:
           - "ADR-052: Scientific Reproduction, Persistent Identifiers & Adoption": adr/ADR-052-scientific-reproduction-and-citation-capstone.md
           - "ADR-053: Formal Enterprise World-Model Semantics & Context": adr/ADR-053-formal-enterprise-world-model-semantics-and-context.md
           - "ADR-054: Enterprise World-Model Evaluation Suite": adr/ADR-054-enterprise-world-model-evaluation-benchmark-suite.md
+          - "ADR-055: Native OCEL 2.0 & AGPL Quarantine": adr/ADR-055-native-ocel2-and-agpl-quarantine.md
+          - "ADR-056: Dual-Track Open-Core Enterprise Seams": adr/ADR-056-dual-track-open-core-enterprise-seams.md
 
   - Community & Governance:
       - "Community Health & Triage": community-health.md
@@ -296,6 +302,7 @@ nav:
   - Explanation:
       - "When to Use / Not Use EWM": positioning/when_to_use_ewm.md
       - "What Is an EWM? (Scientific Demarcation)": explanation/what-is-an-ewm.md
+      - "Security Architecture & Agentic Threat Model": explanation/threat-model.md
       - "Research Agenda & Falsifiable Hypotheses": explanation/research-agenda.md
       - "What is a World Model?": concepts/world-models.md
       - "Competitive Landscape & Positioning": positioning/landscape.md

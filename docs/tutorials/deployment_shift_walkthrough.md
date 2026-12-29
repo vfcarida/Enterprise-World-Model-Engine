@@ -1,7 +1,7 @@
 # ADR-053 Deployment-Shift Walkthrough (`K_t`, `O_t`, `B_t`, and Drift Recovery)
 
 **Architecture Reference**: [ADR-053](../adr/ADR-053-formal-enterprise-world-model-semantics-and-context.md), [Benchmark Family D](../research/enterprise-benchmark-suite.md)  
-**Executable Script**: [`examples/deployment_shift_walkthrough.py`](../../examples/deployment_shift_walkthrough.py)  
+**Executable Script**: [`examples/deployment_shift_walkthrough.py`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/examples/deployment_shift_walkthrough.py)  
 
 ---
 

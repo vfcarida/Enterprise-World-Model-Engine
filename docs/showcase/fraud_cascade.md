@@ -1,7 +1,7 @@
 # Flagship Fraud Cascade — Full 6-Part ADR-053 State-Model Showcase
 
 **Architecture Reference**: [ADR-053](../adr/ADR-053-formal-enterprise-world-model-semantics-and-context.md), [Flagship Scenario Reference](../reference/fraud-cascade-scenario.md)  
-**Executable Modules**: [`examples/fraud_cascade/main.py`](../../examples/fraud_cascade/main.py), [`examples/fraud_cascade/adr053_full_cascade.py`](../../examples/fraud_cascade/adr053_full_cascade.py)  
+**Executable Modules**: [`examples/fraud_cascade/main.py`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/examples/fraud_cascade/main.py), [`examples/fraud_cascade/adr053_full_cascade.py`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/examples/fraud_cascade/adr053_full_cascade.py)  
 
 ---
 

@@ -51,7 +51,7 @@ All three Cohort-1 pilot partners have passed the four mandatory qualification g
 - **Historical Data Committed**: 12 months (`2025-10-01` to `2026-09-30`) of `SAP S/4HANA` (`MM-IM` / `EWM`) inventory movement ledgers, purchase orders, dock turnaround times, and cold-chain spoilage write-offs across $2,400$ active SKUs.
 - **Counterfactual Scenarios Planned (12 Scenarios)**: Echelon-coordinated base-stock policies, dynamic cross-dock slot reservation under transit delay alerts, and FEFO (First-Expired, First-Out) expedited routing.
 - **Data Sharing & Governance Terms**:
-  - Extracted via [`SAPDataConnector`](../../../src/ewm_engine/connectors/sap.py) in read-only OData snapshot mode.
+  - Extracted via [`SAPDataConnector`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/src/ewm_engine/connectors/sap.py) in read-only OData snapshot mode.
   - Supplier contract rates normalized to unit index (`1.00 = baseline unit cost`); physical mass/unit conservation enforced to $\le 10^{-12}$.
   - Co-authored open industry case study under **Track A**.
 

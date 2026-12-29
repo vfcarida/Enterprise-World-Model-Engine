@@ -6,7 +6,7 @@ This document specifies the mathematical contracts, default configurations, and 
 
 ## 1. Architecture Overview
 
-When deterministic structural compliance rules (`Pre-rules`) end, learned neural or empirical models estimate the residual state transition. To prevent uncalibrated extrapolation in high-stakes enterprise environments, every learned predictor wrapped by [`ConformalPredictorWrapper`](../src/ewm_engine/dynamics/calibration.py) (aliased as [`Predictor`](../src/ewm_engine/dynamics/calibration.py)) enforces the contract:
+When deterministic structural compliance rules (`Pre-rules`) end, learned neural or empirical models estimate the residual state transition. To prevent uncalibrated extrapolation in high-stakes enterprise environments, every learned predictor wrapped by [`ConformalPredictorWrapper`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/src/ewm_engine/dynamics/calibration.py) (aliased as [`Predictor`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/src/ewm_engine/dynamics/calibration.py)) enforces the contract:
 
 ```python
 prediction, confidence_interval = predictor.predict(state, actions)
@@ -36,27 +36,27 @@ flowchart LR
 
 ### 2.1 Multivariate Mahalanobis OOD Distance (`ood_threshold`)
 
-[`MahalanobisOODAndDriftDetector`](../src/ewm_engine/dynamics/calibration.py) extracts canonical state-action feature vectors $x \in \mathbb{R}^d$ and fits the empirical mean $\hat{\mu}$ and regularized precision matrix $(\hat{\Sigma} + \lambda I_d)^{-1}$ on in-distribution reference transitions:
+[`MahalanobisOODAndDriftDetector`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/src/ewm_engine/dynamics/calibration.py) extracts canonical state-action feature vectors $x \in \mathbb{R}^d$ and fits the empirical mean $\hat{\mu}$ and regularized precision matrix $(\hat{\Sigma} + \lambda I_d)^{-1}$ on in-distribution reference transitions:
 
 $$D_M(x) = \sqrt{(x - \hat{\mu})^\top (\hat{\Sigma} + \lambda I_d)^{-1} (x - \hat{\mu})}$$
 
-If $D_M(x) > \tau_{\text{OOD}}$ (`ood_threshold`), the predictor raises [`AbstainException`](../src/ewm_engine/dynamics/calibration.py) with `trigger="ood_mahalanobis_threshold"`.
+If $D_M(x) > \tau_{\text{OOD}}$ (`ood_threshold`), the predictor raises [`AbstainException`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/src/ewm_engine/dynamics/calibration.py) with `trigger="ood_mahalanobis_threshold"`.
 
 ### 2.2 Ensemble Epistemic Variance (`variance_threshold`)
 
-For an ensemble of $N$ learned models $\{\mu_1(x), \dots, \mu_N(x)\}$, [`compute_ensemble_variance`](../src/ewm_engine/dynamics/calibration.py) computes the exact population epistemic variance:
+For an ensemble of $N$ learned models $\{\mu_1(x), \dots, \mu_N(x)\}$, [`compute_ensemble_variance`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/src/ewm_engine/dynamics/calibration.py) computes the exact population epistemic variance:
 
 $$\bar{\mu}(x) = \frac{1}{N} \sum_{i=1}^N \mu_i(x), \qquad \text{Var}(\mu(x)) = \frac{1}{N} \sum_{i=1}^N \left(\mu_i(x) - \bar{\mu}(x)\right)^2$$
 
-If $\max_r \text{Var}(\mu_r(x)) > \tau_{\text{var}}$ (`variance_threshold`), the predictor raises [`AbstainException`](../src/ewm_engine/dynamics/calibration.py) with `trigger="ensemble_variance_threshold"`.
+If $\max_r \text{Var}(\mu_r(x)) > \tau_{\text{var}}$ (`variance_threshold`), the predictor raises [`AbstainException`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/src/ewm_engine/dynamics/calibration.py) with `trigger="ensemble_variance_threshold"`.
 
 ### 2.3 Split Conformal Prediction Intervals (`threshold`)
 
-Grounded in **Vovk, Gammerman, & Shafer (2005)** (*Algorithmic Learning in a Random World*), [`ConformalPredictorWrapper.calibrate`](../src/ewm_engine/dynamics/calibration.py) computes absolute nonconformity residuals $R_j = |\Delta y_j - \bar{\mu}(x_j)|$ on a held-out calibration dataset of size $n$ and selects the finite-sample order statistic at index:
+Grounded in **Vovk, Gammerman, & Shafer (2005)** (*Algorithmic Learning in a Random World*), [`ConformalPredictorWrapper.calibrate`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/src/ewm_engine/dynamics/calibration.py) computes absolute nonconformity residuals $R_j = |\Delta y_j - \bar{\mu}(x_j)|$ on a held-out calibration dataset of size $n$ and selects the finite-sample order statistic at index:
 
 $$k = \lceil (n + 1)(1 - \alpha) \rceil, \qquad \hat{q}_{1-\alpha} = R_{(k)}$$
 
-Under exchangeability, this guarantees finite-sample marginal coverage $\mathbb{P}(\Delta Y_{\text{test}} \in [\bar{\mu}(X_{\text{test}}) - \hat{q}_{1-\alpha}, \bar{\mu}(X_{\text{test}}) + \hat{q}_{1-\alpha}]) \ge 1 - \alpha$. At inference time, the conformal half-width is combined with epistemic ensemble spread $\sqrt{\text{Var}(\mu)}$ and OOD inflation to form [`ConfidenceInterval`](../src/ewm_engine/dynamics/calibration.py).
+Under exchangeability, this guarantees finite-sample marginal coverage $\mathbb{P}(\Delta Y_{\text{test}} \in [\bar{\mu}(X_{\text{test}}) - \hat{q}_{1-\alpha}, \bar{\mu}(X_{\text{test}}) + \hat{q}_{1-\alpha}]) \ge 1 - \alpha$. At inference time, the conformal half-width is combined with epistemic ensemble spread $\sqrt{\text{Var}(\mu)}$ and OOD inflation to form [`ConfidenceInterval`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/src/ewm_engine/dynamics/calibration.py).
 
 ---
 

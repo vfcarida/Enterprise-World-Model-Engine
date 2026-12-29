@@ -1,7 +1,7 @@
 # Enterprise Data Connectors Tutorial (SAP, Salesforce, ServiceNow)
 
 **Module**: `ewm_engine.connectors`  
-**Integration Tests**: [`tests/integration/test_connectors.py`](../../tests/integration/test_connectors.py)  
+**Integration Tests**: [`tests/integration/test_connectors.py`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/tests/integration/test_connectors.py)  
 **Pilot Protocol**: [`docs/pilots/pilot_program_protocol.md`](../pilots/pilot_program_protocol.md)  
 
 ---
@@ -10,9 +10,9 @@
 
 `ewm_engine.connectors` provides read-only, bitemporally disciplined ingestion adapters that map enterprise operational records into canonical `WorldState` snapshots and `BitemporalLedger` streams:
 
-- **`SAPConnector` ([`src/ewm_engine/connectors/sap.py`](../../src/ewm_engine/connectors/sap.py))**: OAuth2 / Bearer / Offline snapshot authentication; maps SAP S/4HANA Material Management (`MM-IM`) stock movements and multi-echelon plant dependencies (`Plant`, `SupplyingPlant`, `AvailableStock`, `PostingTimestamp` $t_e$, `EntryTimestamp` $t_k$).
-- **`SalesforceConnector` ([`src/ewm_engine/connectors/salesforce.py`](../../src/ewm_engine/connectors/salesforce.py))**: OAuth2 / Bearer authentication; maps Salesforce Service Cloud support queues, opportunities/accounts, and customer escalations (`CaseId`, `AccountId`, `QueueName`, `OpenCases`, `CreatedDateStep` $t_e$, `SystemModstampStep` $t_k$).
-- **`ServiceNowConnector` ([`src/ewm_engine/connectors/servicenow.py`](../../src/ewm_engine/connectors/servicenow.py))**: Read-only Basic Auth (`BASIC_READONLY`) / OAuth2; maps ServiceNow ITSM incidents/problems and CMDB Configuration Item (`CI`) dependency graphs (`IncidentNumber`, `ConfigurationItem`, `DependsOnCI`, `ActiveP1Incidents`, `OpenedAtStep` $t_e$, `SysUpdatedAtStep` $t_k$).
+- **`SAPConnector` ([`src/ewm_engine/connectors/sap.py`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/src/ewm_engine/connectors/sap.py))**: OAuth2 / Bearer / Offline snapshot authentication; maps SAP S/4HANA Material Management (`MM-IM`) stock movements and multi-echelon plant dependencies (`Plant`, `SupplyingPlant`, `AvailableStock`, `PostingTimestamp` $t_e$, `EntryTimestamp` $t_k$).
+- **`SalesforceConnector` ([`src/ewm_engine/connectors/salesforce.py`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/src/ewm_engine/connectors/salesforce.py))**: OAuth2 / Bearer authentication; maps Salesforce Service Cloud support queues, opportunities/accounts, and customer escalations (`CaseId`, `AccountId`, `QueueName`, `OpenCases`, `CreatedDateStep` $t_e$, `SystemModstampStep` $t_k$).
+- **`ServiceNowConnector` ([`src/ewm_engine/connectors/servicenow.py`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/src/ewm_engine/connectors/servicenow.py))**: Read-only Basic Auth (`BASIC_READONLY`) / OAuth2; maps ServiceNow ITSM incidents/problems and CMDB Configuration Item (`CI`) dependency graphs (`IncidentNumber`, `ConfigurationItem`, `DependsOnCI`, `ActiveP1Incidents`, `OpenedAtStep` $t_e$, `SysUpdatedAtStep` $t_k$).
 
 ---
 

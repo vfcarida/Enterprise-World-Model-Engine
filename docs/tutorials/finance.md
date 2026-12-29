@@ -1,8 +1,8 @@
 # Step-by-Step Tutorial: Processing an Immutable Double-Entry Transaction (E6 Finance Domain Pack)
 
 **Domain Package**: `ewm_engine.domains.finance`  
-**Verification Suite**: [`tests/test_finance_immutable_ledger.py`](../../tests/test_finance_immutable_ledger.py)  
-**Historical Legacy Tutorial**: [`docs/legacy/finance_tutorial_legacy.md`](../legacy/finance_tutorial_legacy.md)
+**Verification Suite**: [`tests/test_finance_immutable_ledger.py`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/tests/test_finance_immutable_ledger.py)  
+**Historical Legacy Tutorial**: [`docs/legacy/finance_tutorial_legacy.md`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/docs/legacy/finance_tutorial_legacy.md)
 
 ---
 

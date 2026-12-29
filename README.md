@@ -63,7 +63,7 @@ To prevent conflating production-tested core abstractions with research prototyp
 
 | Maturity Tier | Guarantee & Scope | Verified Modules & Capabilities |
 | :--- | :--- | :--- |
-| **Supported — Core Kernel (`Stable 1.x`)** | Strict `mypy` typing, $\ge 90\%$ core branch coverage, deterministic CPU execution, zero required GPU/LLM dependencies | - **`E2` OCEL 2.0 Relational State (`ewm_engine.core.ocel`):** SQLite-backed `StateEncoder` enforcing all 24 OCEL 2.0 relational constraints ($N:M$ `event_object` E2O and `object_object` O2O mappings) and PM4Py JSON/XML/CSV/XES interoperability.<br>- **`E3` Continual Discovery Agent (CDA) Dynamics (`ewm_engine.core.dynamics`):** `RetrieveAndReasonEngine` modeling $s_{t+1} \sim P(s_{t+1} \mid s_t, a_t, c)$ conditioned on runtime-retrieved `BusinessRule` configurations $c$ from `ConfigurationDatastore` with mandatory `RuleAttribution` and sandboxed JSON diff parsing (replacing deprecated `LatentStatePredictor` rollouts).<br>- **`E4` DoWhy-GCM Causal Mechanisms (`ewm_engine.core.causal`):** `EngineCausalInterface` wrapping `dowhy.gcm.StructuralCausalModel` with strict DAG acyclicity checks (`validate_strict_dag`) and modular `simulate_intervention` ($do(V_s = v_s)$).<br>- **`EWM-001` Immutable State & Temporal DAG (`ewm_engine.core`):** Frozen Pydantic `WorldState` (`MappingProxyType` deep-read-only attributes, canonical SHA-256 fingerprints), monotonic `EventLog` (`TemporalMonotonicityError`), and $O(1)$ leak-proof `BranchManager` / `World.branch()` DAG lineage.<br>- **`EWM-002` Hybrid Dynamics Router & Causal Fabric (`ewm_engine.dynamics.router`, `ewm_engine.causal`):** Explicit `Pre-Action Rules -> Calibrated Learned Predictor -> Post-Transition Rules` pipeline; `engine.branch().do(action)` graph surgery severing incoming policy edges while preserving structural invariants.<br>- **`EWM-003` Conformal Calibration & OOD Abstention (`ewm_engine.dynamics.calibration`):** `ConformalPredictorWrapper` ($1-\alpha$ finite-sample marginal intervals), `MahalanobisOODAndDriftDetector`, `AbstainException`, and `LearnedModelRegistry` SHA-256 integrity checks.<br>- **`EWM-006` & `E8` Scientific Evaluation & EnterpriseOps-Gym (`ewm_engine.evaluation`):** `EWM_Evaluator` ($N \ge 30$ seeds, IQM, 95% bootstrap CIs) and `EnterpriseOpsAgentEndpoint` / `MCPClientAdapter` with `ReadOnlySQLVerifier`. |
+| **Supported — Core Kernel (`Stable 1.x`)** | Strict `mypy` typing, $\ge 90\%$ core branch coverage, deterministic CPU execution, zero required GPU/LLM dependencies | - **`E2` Native Apache-2.0 OCEL 2.0 Relational State (`ewm_engine.core.ocel`, `ADR-055`):** Pure-Python SQLite `StateEncoder` enforcing all 24 OCEL 2.0 relational constraints ($N:M$ `event_object` E2O and `object_object` O2O mappings) with native JSON/XML/CSV/XES interoperability (zero in-process AGPL `pm4py` imports).<br>- **`E3` Continual Discovery Agent (CDA) Dynamics (`ewm_engine.core.dynamics`):** `RetrieveAndReasonEngine` modeling $s_{t+1} \sim P(s_{t+1} \mid s_t, a_t, c)$ conditioned on runtime-retrieved `BusinessRule` configurations $c$ from `ConfigurationDatastore` with mandatory `RuleAttribution` and sandboxed JSON diff parsing (replacing deprecated `LatentStatePredictor` rollouts).<br>- **`E4` DoWhy-GCM Causal Mechanisms (`ewm_engine.causal`, `ewm_engine.core.causal`):** `EngineCausalInterface` wrapping `dowhy.gcm.StructuralCausalModel` with strict DAG acyclicity checks (`validate_strict_dag`), thread-safe scoped RNG isolation, and modular `simulate_intervention` ($do(V_s = v_s)$).<br>- **`EWM-001` Immutable State & Temporal DAG (`ewm_engine.core`):** Frozen Pydantic `WorldState` (`MappingProxyType` deep-read-only attributes, canonical SHA-256 fingerprints), monotonic `EventLog` (`TemporalMonotonicityError`), and $O(1)$ leak-proof `BranchManager` / `World.branch()` DAG lineage.<br>- **`EWM-002` Hybrid Dynamics Router & Causal Fabric (`ewm_engine.dynamics.router`, `ewm_engine.causal`):** Explicit `Pre-Action Rules -> Calibrated Learned Predictor -> Post-Transition Rules` pipeline; `engine.branch().do(action)` graph surgery severing incoming policy edges while preserving structural invariants.<br>- **`EWM-003` Conformal Calibration & OOD Abstention (`ewm_engine.dynamics.calibration`):** `ConformalPredictorWrapper` ($1-\alpha$ finite-sample marginal intervals), `MahalanobisOODAndDriftDetector`, `AbstainException`, and `LearnedModelRegistry` SHA-256 integrity checks.<br>- **Dual-Track Open-Core Enterprise Seams & Telemetry (`ewm_engine.service.security`, `ewm_engine.integrations.otel`, `ADR-056`):** Zero-dependency `AuthProvider`, `RBACAuthorizer`, `AuditSink`, and tenant-isolated `BoundedStateStore` LRU caps for REST (`/health`, `/ready`) & MCP boundaries, plus privacy-first (`capture_content=False`) OpenTelemetry GenAI & MCP spans.<br>- **`EWM-006` & `E8` Scientific Evaluation & EnterpriseOps-Gym (`ewm_engine.evaluation`):** `EWM_Evaluator` ($N \ge 30$ seeds, IQM, 95% bootstrap CIs) and `EnterpriseOpsAgentEndpoint` / `MCPClientAdapter` with `ReadOnlySQLVerifier`. |
 | **Supported — Domain Packs (`Stable 1.x` / `In-Tree Beta 1.5.0`)** | Domain logic isolated from core kernel; verified by unit, property, and stress-test suites | - **`EWM-004` & `E6` Finance Domain Pack (`ewm_engine.domains.finance`):** `ImmutableLedger`, `ImmutableTransaction`, `Entry`, and `FinancialState` enforcing `decimal.Decimal` (`prec >= 50`, rejecting `float` inputs with `TypeError`), double-entry balance ($dr - cr = 0$, `BalanceError`), tuple-relational equilibrium ($h_a = h_o$), OCEL 2.0 `"DebitAccount"`/`"CreditAccount"` E2O mapping, and compensating reversals.<br>- **`EWM-005` & `E7` Software Engineering Domain Pack (`ewm_engine.domains.software_engineering`, `ewm_engine.domains.swe`):** `DynamicRCASimulator` (sparse eIRWR + DynaCausal microservice fault propagation with anomaly-conditioned resilience $R_i = R_{\text{base}} \exp(-\beta \hat{s}_i)$ and backward retry edges $\rho$) and `SWEState` DAG / merge-queue dynamics.<br>- **Flagship & Comparative Suites (`ewm_engine.flagship`, `ewm_engine.simulation`, `ewm_engine.calibration`):** Fraud $\to$ Declines $\to$ Call-Center Cascade, 5-Rung Comparative Ladder, 12-family Enterprise Benchmark Suite (A–L), SEIR / Beer Game / WORLD3 packs, Amortized SBI + TARP diagnostics, and MCP boundary server (`ewm mcp`). |
 | **Experimental (`Research Prototypes`)** | Isolated behind optional extras or synthetic data generators; interfaces may evolve across minor releases; **not** certified for unmonitored production deployment | - **Neural & Accelerator Prototypes (`ewm_engine.experimental.*`):** `TorchNeuralResidualDynamics` (PyTorch MLP with `symlog` scaling), `GraphNeuralDynamics`, `JaxBackend` (`NUMERICALLY_EQUIVALENT_WITH_TOLERANCE`), and `CuPyBackend` (`NON_CERTIFIED_BACKEND`).<br>- **Synthetic Vertical Prototypes (`ewm_engine.financial`, `ewm_engine.aiops`, `ewm_engine.graph`):** `FinancialJEPAEncoder`, `STGCNEncoder`, `EvolveGCN`, `Market1TLoader`, `EDGARLoader`, and `ChaosMeshHarness`. Verified offline against seeded synthetic fixtures; no proprietary live market feeds, pre-trained equity weights, or live Kubernetes cluster connections are bundled (see [`docs/models/`](docs/models/financial-jepa-encoder.md) and [`docs/datasets/`](docs/datasets/market-1t.md)). |
 
@@ -96,6 +96,21 @@ All empirical metrics are computed at runtime from committed benchmark suites ([
 
 [^1]: Marked as scenario design assertion; see [`benchmarks/measurement_classification.md`](benchmarks/measurement_classification.md) for details.
 
+### 2.3 Strategic Comparison vs. Alternatives
+
+`ewm-engine` occupies a focused niche: an **Apache-2.0, CPU-only, auditable structural & causal simulation kernel** with explicit abstention and open-core enterprise seams. Choose an alternative when its primary strength matches your problem:
+
+| Platform / Library | License / Model | Causal `do()` & Twin-Rollout | Hard Invariants & Abstention | Native OCEL 2.0 & MCP | Best Fit / Trade-Off |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| **`ewm-engine` (This Repo)** | Apache-2.0 (Open Core + Enterprise Seams) | Built-in (`SCM` + `DoWhy-GCM`) | Built-in (`Decimal` / DAG / Conformal OOD) | Built-in (Apache-2.0) | Auditable what-if policy evaluation, agent safety sandboxes, and reproducible research without GPU/vendor lock-in |
+| **Palantir Foundry / AIP** | Commercial Proprietary | Ontology actions | Platform-managed | Proprietary connectors | Turnkey enterprise data platform with full UI/IAM/managed ops; closed-source, high vendor lock-in |
+| **Celonis Process Intelligence** | Commercial Proprietary | Simulation add-on | Rule-based | OCEL 2.0 pioneer | Enterprise-scale ERP process mining and execution management; commercial SaaS |
+| **Cosmo Tech** | Commercial Proprietary | Scenario twins | Domain-configured | Enterprise SDK | Industrial/supply-chain digital twin SaaS; closed-source kernel |
+| **DoWhy / EconML** | MIT (OSS) | Industry-standard causal inference | No rollout engine | No | Static causal identification/estimation (also integrated inside `ewm-engine[causal]`) |
+| **Mesa / SimPy** | Apache-2.0 / MIT (OSS) | No | User-coded | No | General-purpose agent-based or discrete-event simulation without built-in causal/UQ/provenance gates |
+| **Google DeepMind Concordia** | Apache-2.0 (OSS) | No | LLM Game-Master | No | LLM generative social simulation (adapted via `ewm_engine.integrations.concordia`) |
+| **PM4Py** | AGPL-3.0 (OSS) | No | Process conformance | Full process mining | Rich process discovery algorithms; AGPL-3.0 copyleft (quarantined out-of-process in `ewm-engine`, `ADR-047`/`ADR-055`) |
+
 ---
 
 ## 3. Installation
@@ -117,7 +132,7 @@ uv sync --extra dev
 
 Optional capability extras can be installed selectively:
 ```bash
-pip install -e ".[finance,se,swe,causal,calibrate,ortools,mcp]"
+pip install -e ".[finance,causal,swe,calibrate,or,mcp,serve,otel]"
 ```
 
 ---
@@ -385,19 +400,57 @@ Users and auditors must account for four strict mathematical boundaries when int
 ### 7.1 System Architecture Overview
 
 ```mermaid
-flowchart LR
-    accTitle: Enterprise World Model Engine Architecture Dataflow
-    accDescr: End-to-end dataflow illustrating how immutable state snapshots, pre-action constraints, calibrated learned predictors, and post-transition rules execute inside the HybridTransitionRouter to produce audited trajectories and counterfactual evaluations.
+flowchart TB
+    accTitle: Enterprise World Model Engine C4 Container Architecture
+    accDescr: Dual-track Open-Core architecture showing Enterprise Connectors, Open-Core AuthN/RBAC/Audit Seams, Deterministic World Kernel, Hybrid Dynamics Router, Conformal OOD Abstention Gate, Native Apache-2.0 OCEL 2.0 Store, and Privacy-First OTel Telemetry.
 
-    STATE["Immutable WorldState S_t (EWM-001)"] --> PRE{"Pre-Action Rules V_pre (EWM-002)"}
-    ACTION(["Action / do(Action) A_t"]) --> PRE
-    PRE --> DYN[["Structural & Calibrated Learned Dynamics (EWM-003)"]]
-    DYN --> OOD{"OOD & Interval Gate"}
-    OOD -->|In-Support & Calibrated| POST{"Post-Transition Rules V_post"}
-    OOD -->|OOD / Wide CI| ABSTAIN["AbstainException / DO_NOT_USE_ME_HERE"]
-    POST --> NEXT["Immutable WorldState S_{t+1} + Lineage Hash"]
-    NEXT --> EVAL[["EWM_Evaluator & Bootstrap CIs (EWM-006)"]]
+    subgraph BOUNDARY["External & Enterprise Boundaries"]
+        CONN["Enterprise Connectors (Read-Only HMAC PII)"]
+        AGENT["LLM Agents & REST Clients (MCP / HTTP)"]
+    end
+
+    subgraph SEAMS["Open-Core Enterprise Seams (ADR-056)"]
+        AUTH["AuthN / RBAC / Tenant Isolation (service.security)"]
+        STORE["BoundedStateStore LRU & SecurityAuditEvent"]
+    end
+
+    subgraph KERNEL["Deterministic CPU World Kernel (Apache-2.0)"]
+        STATE["Immutable WorldState & Branch DAG (EWM-001)"]
+        OCEL["Native OCEL 2.0 SQLite Store (ADR-055)"]
+        PRE["Pre-Action Constraints V_pre (EWM-002)"]
+        DYN["Hybrid Router: CDA Rules + DoWhy-GCM + Learned"]
+        OOD["Conformal UQ & OOD Abstention Gate (EWM-003)"]
+        POST["Post-Transition Invariants V_post (Finance / SWE)"]
+        EVAL["EWM_Evaluator & Provenance Cards (EWM-006)"]
+    end
+
+    OTEL["OpenTelemetry GenAI & MCP Adapter (API-Only)"]
+
+    CONN -->|"Bitemporal as_of ingest"| STATE
+    CONN -->|"24-constraint E2O/O2O"| OCEL
+    AGENT -->|"REST / MCP JSON-RPC"| AUTH
+    AUTH -->|"Fail-closed Principal"| STORE
+    AUTH -->|"Validated Action / do()"| PRE
+    STATE -->|"Snapshot S_t + Context K_t"| PRE
+    OCEL -.->|"Historical SCM DataFrame"| DYN
+    PRE -->|"Approved Action"| DYN
+    DYN -->|"Candidate Delta"| OOD
+    OOD -->|"In-Support"| POST
+    OOD -.->|"OOD / Unidentified -> Abstain"| EVAL
+    POST -->|"Immutable S_{t+1} + SHA-256"| EVAL
+    AUTH -.->|"Zero-content spans"| OTEL
+
+    classDef ext fill:#1e293b,stroke:#64748b,color:#f8fafc
+    classDef seam fill:#312e81,stroke:#818cf8,color:#eef2ff
+    classDef core fill:#0f766e,stroke:#2dd4bf,color:#f0fdfa
+    classDef gate fill:#9a3412,stroke:#fb923c,color:#fff7ed
+    class CONN,AGENT,OTEL ext
+    class AUTH,STORE seam
+    class STATE,OCEL,DYN,EVAL core
+    class PRE,OOD,POST gate
 ```
+
+*Legend: Slate = external/observability boundaries; Indigo = optional Open-Core enterprise seams (`ADR-056`); Teal = deterministic Apache-2.0 core kernel & native OCEL 2.0 store (`ADR-055`); Amber = fail-closed constraint & abstention gates.*
 
 ### 7.2 Reproduce All Verified Artifacts
 
@@ -429,7 +482,7 @@ Full documentation is published at **[https://vfcarida.github.io/Enterprise-Worl
 | **Tutorials** *(Learning-oriented)* | Guided, executable lessons for new users | [Interactive Quickstart Notebook (`1_quickstart.ipynb`)](docs/tutorials/1_quickstart.ipynb) · [Getting Started](docs/getting-started.md) · [Finance Domain Pack (`EWM-004`)](domains/finance/README.md) · [SWE Domain Pack (`EWM-005`)](domains/swe/README.md) · [Flagship Cascade Tutorial](docs/tutorials/fraud-call-center-cascade.md) · [Deployment-Shift Walkthrough](docs/tutorials/deployment_shift_walkthrough.md) · [Treasury Liquidity Tutorial](docs/tutorials/finance.md) · [Progressive-Delivery SWE Tutorial](docs/tutorials/swe.md) · [Simulating Interventions](docs/tutorials/counterfactual-interventions.md) |
 | **How-To Guides** *(Goal-oriented)* | Step-by-step operational recipes | [Enterprise Data Connectors](docs/guides/enterprise-data-connectors.md) · [Pilot Program Protocol](docs/pilots/pilot_program_protocol.md) · [Counterfactual Twin-Rollouts](docs/guides/counterfactual-twin-rollouts.md) · [Scenario Discovery with PRIM](docs/guides/scenario-discovery-prim.md) · [Enforcing Conservation Layers](docs/guides/conservation-layers.md) · [Amortized Calibration](docs/guides/calibration.md) · [Cookbook Index](docs/cookbook/index.md) |
 | **Reference** *(Information-oriented)* | Exact APIs, schemas, CLI, cards, and evidence | [API Reference](docs/reference/api/index.md) · [Technical Architecture](ARCHITECTURE.md) · [Scientific Evaluation Benchmarks (`EWM-006`)](docs/benchmarks.md) · [Claim-to-Evidence Registry](docs/scientific/claim-evidence-matrix.md) · [Verified Bibliography (`REF-01`–`REF-42`)](docs/REFERENCES.md) · [CLI Reference](docs/reference/cli.md) · [JSON Schemas](docs/reference/schemas.md) · [Legacy README Archive](docs/legacy/README_legacy.md) |
-| **Explanation** *(Understanding-oriented)* | Mathematical foundations, trade-offs, and benchmarks | [What Is an EWM?](docs/explanation/what-is-an-ewm.md) · [When to Use EWM](docs/positioning/when_to_use_ewm.md) · [Research Agenda](docs/explanation/research-agenda.md) · [Decision-First Comparative Evaluation](docs/results/decision-first-comparative-evaluation.md) · [Enterprise Benchmark Suite (A–L)](docs/research/enterprise-benchmark-suite.md) · [Causal Epistemology](docs/concepts/causality.md) · [Uncertainty & Rollouts](docs/concepts/uncertainty.md) · [Competitive Landscape](docs/positioning/landscape.md) |
+| **Explanation** *(Understanding-oriented)* | Mathematical foundations, trade-offs, and benchmarks | [What Is an EWM?](docs/explanation/what-is-an-ewm.md) · [Security & Agentic Threat Model](docs/explanation/threat-model.md) · [When to Use EWM](docs/positioning/when_to_use_ewm.md) · [Research Agenda](docs/explanation/research-agenda.md) · [Decision-First Comparative Evaluation](docs/results/decision-first-comparative-evaluation.md) · [Enterprise Benchmark Suite (A–L)](docs/research/enterprise-benchmark-suite.md) · [Causal Epistemology](docs/concepts/causality.md) · [Uncertainty & Rollouts](docs/concepts/uncertainty.md) · [Competitive Landscape](docs/positioning/landscape.md) |
 
 ---
 
@@ -437,7 +490,7 @@ Full documentation is published at **[https://vfcarida.github.io/Enterprise-Worl
 
 ## 8. Security, Governance & Citation
 
-- **Runtime & Deserialization Safety ([SECURITY.md](SECURITY.md), [ADR-034](docs/adr/ADR-034-supply-chain-security-provenance-and-vulnerability-management.md)):** Safe YAML deserialization via [`StrictSafeLoader`](src/ewm_engine/serialization/yaml.py) (rejecting custom tags and arbitrary object instantiation), SHA-256 weight verification in [`LearnedModelRegistry`](src/ewm_engine/dynamics/calibration.py), and closed [`WorldFactory`](src/ewm_engine/core/spec.py) component registries (`AC-003`).
+- **Runtime & Deserialization Safety ([SECURITY.md](SECURITY.md), [Threat Model](docs/explanation/threat-model.md), [ADR-034](docs/adr/ADR-034-supply-chain-security-provenance-and-vulnerability-management.md), [ADR-055](docs/adr/ADR-055-native-ocel2-and-agpl-quarantine.md), [ADR-056](docs/adr/ADR-056-dual-track-open-core-enterprise-seams.md)):** Safe YAML deserialization via [`StrictSafeLoader`](src/ewm_engine/serialization/yaml.py) (rejecting custom tags and arbitrary object instantiation), SHA-256 weight verification in [`LearnedModelRegistry`](src/ewm_engine/dynamics/calibration.py), 128-bit HMAC-SHA256 connector PII pseudonymization, Open-Core AuthN/RBAC/Audit/`BoundedStateStore` seams, native Apache-2.0 OCEL 2.0 interop, and closed [`WorldFactory`](src/ewm_engine/core/spec.py) component registries (`AC-003`).
 - **CI & Supply-Chain Workflows:** 40-character commit-SHA pinned GitHub Actions enforced by [`scripts/check_action_pins.py`](scripts/check_action_pins.py), least-privilege `permissions: contents: read`, static workflow auditing (`zizmor`) and dependency auditing (`pip-audit`) in [`.github/workflows/ci.yml`](.github/workflows/ci.yml), CodeQL analysis in [`.github/workflows/codeql.yml`](.github/workflows/codeql.yml), OSSF Scorecard in [`.github/workflows/scorecard.yml`](.github/workflows/scorecard.yml), and CycloneDX/Syft SBOM + SLSA build provenance in [`.github/workflows/release.yml`](.github/workflows/release.yml).
 - **Governance & Policies:** See [LICENSE](LICENSE) (Apache-2.0), [CONTRIBUTING.md](CONTRIBUTING.md), [GOVERNANCE.md](GOVERNANCE.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [SPEC 0 Support Policy](docs/spec0-policy.md), and [Deprecation Policy](docs/deprecation-policy.md).
 - **Maintainer:** [Vinicius Caridá](https://github.com/vfcarida)
