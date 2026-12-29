@@ -18,14 +18,15 @@ Verifies:
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import pandas as pd
-import pm4py
 import pytest
 
 from ewm_engine.core.ocel import (
     OcelEventRecord,
+    OcelLogData,
     OcelObjectRelation,
     OcelObjectTarget,
     StateEncoder,
@@ -34,6 +35,7 @@ from ewm_engine.core.ocel import (
     export_to_ocel_xml,
     ingest_csv_event_stream,
     ingest_xes_event_log,
+    read_ocel2_json,
     validate_ocel2_json,
     validate_ocel2_sqlite,
 )
@@ -287,13 +289,15 @@ def test_export_payload_size_safeguard_and_pandas_loading(tmp_path: Path) -> Non
         # 2. Normal export succeeds and can be loaded into Pandas DataFrames
         encoder.export_to_ocel_json(json_ok)
 
-    # Load into Pandas via pm4py and json_normalize (as documented for data scientists)
-    ocel = pm4py.read_ocel2_json(str(json_ok))
+    # Load into Pandas natively via read_ocel2_json and json_normalize (zero AGPL pm4py imports)
+    ocel = read_ocel2_json(json_ok)
+    assert isinstance(ocel, OcelLogData)
     assert isinstance(ocel.events, pd.DataFrame)
     assert isinstance(ocel.objects, pd.DataFrame)
     assert isinstance(ocel.relations, pd.DataFrame)
     assert len(ocel.events) == 3
     assert len(ocel.objects) == 4
+    assert "pm4py" not in sys.modules
 
     raw_payload = json.loads(json_ok.read_text(encoding="utf-8"))
     flat_events_df = pd.json_normalize(raw_payload["events"])

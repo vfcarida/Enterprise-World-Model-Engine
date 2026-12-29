@@ -1,4 +1,4 @@
-"""Object-Centric Event Log (OCEL 2.0) relational state schemas, encoder, and PM4Py retrieval.
+"""Object-Centric Event Log (OCEL 2.0) relational state schemas, native encoder, and retrieval.
 
 Implements the OCEL 2.0 relational specification (arXiv:2403.01975) backed by SQLite
 to represent multi-dimensional enterprise state transitions without the divergence and
@@ -51,6 +51,7 @@ import tempfile
 import threading
 import xml.etree.ElementTree as ET
 from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -1138,11 +1139,12 @@ class StateEncoder:
             return validate_ocel2_sqlite(self.db_path)
         raise StateEncodingError("Cannot validate closed in-memory OCEL 2.0 SQLite database.")
 
-    def read_ocel2(self, validate: bool = True) -> Any:
-        """Retrieve the encoded OCEL 2.0 object via `pm4py.read_ocel2_sqlite`.
+    def read_ocel2(self, validate: bool = True) -> OcelLogData:
+        """Retrieve the encoded OCEL 2.0 log natively as an `OcelLogData` bundle.
 
         Supports both filesystem-backed and `:memory:` `StateEncoder` instances (via an
-        automatic temporary SQLite backup when `:memory:` is active).
+        automatic temporary SQLite backup when `:memory:` is active) without importing
+        any AGPL-3.0 dependencies (`ADR-047` / `ADR-055`).
         """
         if self._db_target == ":memory:":
             with tempfile.TemporaryDirectory() as tmp_dir:
@@ -1245,82 +1247,48 @@ class StateEncoder:
         max_payload_bytes: int = 64 * 1024 * 1024,
         chunk_size: int = 2048,
     ) -> Path:
-        """Export the internal OCEL 2.0 state to a standard JSONOCEL 2.0 file via `pm4py.write_ocel2_json`.
+        """Export the internal OCEL 2.0 state natively to a compliant JSONOCEL 2.0 file.
 
-        Preserves exact ISO-8601 timestamp precision (including microseconds) and streams
-        serialized chunks to disk with an operational memory/payload bound (`max_payload_bytes`)
-        to prevent OOM errors on large event logs.
+        Preserves exact ISO-8601 timestamp precision (including microseconds), enforces all
+        24 OCEL 2.0 relational constraints prior to export, validates against
+        `OCEL2_JSON_SCHEMA`, and streams serialized chunks to disk with an operational
+        payload bound (`max_payload_bytes`) to prevent OOM errors on large event logs.
 
         Pandas Data Scientist Usage Example
         -----------------------------------
         ```python
+        import json
         import pandas as pd
-        import pm4py
+        from ewm_engine.core.ocel import read_ocel2_json
 
-        # 1. Load exported OCEL 2.0 JSON via PM4Py into Pandas DataFrames
-        ocel = pm4py.read_ocel2_json("exported_state.jsonocel")
+        # 1. Load exported OCEL 2.0 JSON natively into Pandas DataFrames (Apache-2.0)
+        ocel = read_ocel2_json("exported_state.jsonocel")
         events_df: pd.DataFrame = ocel.events
         objects_df: pd.DataFrame = ocel.objects
         e2o_relations_df: pd.DataFrame = ocel.relations
         extended_df: pd.DataFrame = ocel.get_extended_table()
 
         # 2. Or load raw JSON directly with pandas.json_normalize
-        import json
         with open("exported_state.jsonocel", encoding="utf-8") as f:
             payload = json.load(f)
         flat_events_df = pd.json_normalize(payload["events"])
         ```
         """
-        import warnings as _warnings
-
-        import pm4py
-
         if max_payload_bytes <= 0:
             raise StateEncodingError(
                 f"max_payload_bytes must be positive, got {max_payload_bytes}."
             )
 
+        _satisfied, unsatisfied = self.validate_schema()
+        if unsatisfied:
+            raise StateEncodingError(
+                f"Cannot export invalid OCEL 2.0 SQLite store; failed constraints: {unsatisfied}"
+            )
+
         target_path = Path(filepath)
         target_path.parent.mkdir(parents=True, exist_ok=True)
 
-        ocel_obj = self.read_ocel2(validate=True)
-        with _warnings.catch_warnings():
-            _warnings.simplefilter("ignore", UserWarning)
-            _warnings.simplefilter("ignore", FutureWarning)
-            _warnings.simplefilter("ignore", DeprecationWarning)
-            pm4py.write_ocel2_json(ocel_obj, str(target_path))
-
-        # Enrich exported JSON with exact ISO-8601 sub-second timestamps and exact scalar types
-        # from the SQLite tables while enforcing max_payload_bytes and streaming in chunks.
-        snapshot = self.to_canonical_snapshot()
-        raw_doc = json.loads(target_path.read_text(encoding="utf-8"))
-
-        # Preserve exact ISO-8601 event timestamps and scalar attribute values
-        snap_events = snapshot["events"]
-        for ev_entry in raw_doc.get("events", []):
-            eid = str(ev_entry.get("id", ""))
-            if eid in snap_events:
-                ev_snap = snap_events[eid]
-                ev_entry["time"] = ev_snap["time"]
-                snap_attrs = ev_snap["attributes"]
-                if snap_attrs:
-                    ev_entry["attributes"] = [
-                        {"name": k, "value": v} for k, v in sorted(snap_attrs.items())
-                    ]
-
-        # Preserve exact ISO-8601 object timestamps and scalar attribute values
-        snap_objects = snapshot["objects"]
-        for obj_entry in raw_doc.get("objects", []):
-            oid = str(obj_entry.get("id", ""))
-            if oid in snap_objects:
-                obj_snap = snap_objects[oid]
-                obj_time = obj_snap["time"] or "1970-01-01T00:00:00Z"
-                snap_attrs = obj_snap["attributes"]
-                if snap_attrs:
-                    obj_entry["attributes"] = [
-                        {"name": k, "time": obj_time, "value": v}
-                        for k, v in sorted(snap_attrs.items())
-                    ]
+        raw_doc = _build_native_ocel2_json_document(self.to_canonical_snapshot())
 
         # Stream to disk in bounded chunks while enforcing max_payload_bytes
         bytes_written = 0
@@ -1355,27 +1323,29 @@ class StateEncoder:
         *,
         max_payload_bytes: int = 64 * 1024 * 1024,
     ) -> Path:
-        """Export the internal OCEL 2.0 state to an XML-OCEL 2.0 file via `pm4py.write_ocel2_xml`."""
-        import warnings as _warnings
+        """Export the internal OCEL 2.0 state natively to a compliant XML-OCEL 2.0 file."""
+        if max_payload_bytes <= 0:
+            raise StateEncodingError(
+                f"max_payload_bytes must be positive, got {max_payload_bytes}."
+            )
 
-        import pm4py
+        _satisfied, unsatisfied = self.validate_schema()
+        if unsatisfied:
+            raise StateEncodingError(
+                f"Cannot export invalid OCEL 2.0 SQLite store; failed constraints: {unsatisfied}"
+            )
 
         target_path = Path(filepath)
         target_path.parent.mkdir(parents=True, exist_ok=True)
-        ocel_obj = self.read_ocel2(validate=True)
 
-        with _warnings.catch_warnings():
-            _warnings.simplefilter("ignore", UserWarning)
-            _warnings.simplefilter("ignore", FutureWarning)
-            _warnings.simplefilter("ignore", DeprecationWarning)
-            pm4py.write_ocel2_xml(ocel_obj, str(target_path))
-
-        size = target_path.stat().st_size
-        if size > max_payload_bytes:
-            target_path.unlink(missing_ok=True)
+        doc = _build_native_ocel2_json_document(self.to_canonical_snapshot())
+        xml_bytes = _serialize_ocel2_xml_bytes(doc)
+        if len(xml_bytes) > max_payload_bytes:
             raise StateEncodingError(
-                f"OCEL 2.0 XML export exceeded max_payload_bytes limit ({size} > {max_payload_bytes} bytes)."
+                f"OCEL 2.0 XML export exceeded max_payload_bytes limit "
+                f"({len(xml_bytes)} > {max_payload_bytes} bytes)."
             )
+        target_path.write_bytes(xml_bytes)
         return target_path
 
     def ingest_csv(
@@ -1736,28 +1706,496 @@ class StateEncoder:
         return len(records)
 
 
+@dataclass(frozen=True)
+class OcelLogData:
+    """Native Apache-2.0 OCEL 2.0 relational DataFrame container (`ADR-047` / `ADR-055`).
+
+    Exposes standard OCEL 2.0 Pandas DataFrames (`events`, `objects`, `relations`, `o2o`,
+    `object_changes`) with canonical `ocel:*` columns without importing any AGPL-3.0 libraries.
+    """
+
+    events: Any
+    objects: Any
+    relations: Any
+    o2o: Any
+    object_changes: Any
+
+    def get_extended_table(self) -> Any:
+        """Return an event-centric table with associated object ID lists per object type."""
+        import pandas as pd
+
+        base_df = self.events.copy()
+        if base_df.empty or self.relations.empty:
+            return base_df
+        grouped = (
+            self.relations.groupby(["ocel:eid", "ocel:type"])["ocel:oid"]
+            .apply(list)
+            .unstack(fill_value=[])
+        )
+        grouped.columns = [f"ocel:type:{col}" for col in grouped.columns]
+        merged = base_df.merge(grouped, left_on="ocel:eid", right_index=True, how="left")
+        return pd.DataFrame(merged)
+
+
+def _infer_ocel2_attr_type(value: Any) -> str:
+    """Map a Python scalar attribute value to its OCEL 2.0 JSON/XML attribute type tag."""
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, int):
+        return "integer"
+    if isinstance(value, float):
+        return "float"
+    return "string"
+
+
+def _build_native_ocel2_json_document(snapshot: Mapping[str, Any]) -> Dict[str, Any]:
+    """Construct an OCEL 2.0 JSON-Schema-compliant dictionary directly from a canonical snapshot."""
+    snap_events: Mapping[str, Any] = snapshot.get("events", {})
+    snap_objects: Mapping[str, Any] = snapshot.get("objects", {})
+    e2o_rows: Sequence[Tuple[str, str, str]] = snapshot.get("e2o", ())
+    o2o_rows: Sequence[Tuple[str, str, str]] = snapshot.get("o2o", ())
+
+    event_type_attrs: Dict[str, Dict[str, str]] = {
+        str(etype): {} for etype, _emap in snapshot.get("event_types", ())
+    }
+    for ev_data in snap_events.values():
+        etype = str(ev_data["type"])
+        bucket = event_type_attrs.setdefault(etype, {})
+        for k, v in sorted(ev_data.get("attributes", {}).items()):
+            bucket.setdefault(str(k), _infer_ocel2_attr_type(v))
+
+    object_type_attrs: Dict[str, Dict[str, str]] = {
+        str(otype): {} for otype, _omap in snapshot.get("object_types", ())
+    }
+    for obj_data in snap_objects.values():
+        otype = str(obj_data["type"])
+        bucket = object_type_attrs.setdefault(otype, {})
+        for k, v in sorted(obj_data.get("attributes", {}).items()):
+            bucket.setdefault(str(k), _infer_ocel2_attr_type(v))
+
+    e2o_by_event: Dict[str, List[Dict[str, str]]] = {}
+    for eid, oid, qual in e2o_rows:
+        e2o_by_event.setdefault(str(eid), []).append({"objectId": str(oid), "qualifier": str(qual)})
+
+    o2o_by_source: Dict[str, List[Dict[str, str]]] = {}
+    for src_id, tgt_id, qual in o2o_rows:
+        o2o_by_source.setdefault(str(src_id), []).append(
+            {"objectId": str(tgt_id), "qualifier": str(qual)}
+        )
+
+    object_types_doc = [
+        {
+            "name": otype,
+            "attributes": [
+                {"name": aname, "type": atype} for aname, atype in sorted(attr_map.items())
+            ],
+        }
+        for otype, attr_map in sorted(object_type_attrs.items())
+    ]
+
+    event_types_doc = [
+        {
+            "name": etype,
+            "attributes": [
+                {"name": aname, "type": atype} for aname, atype in sorted(attr_map.items())
+            ],
+        }
+        for etype, attr_map in sorted(event_type_attrs.items())
+    ]
+
+    objects_doc: List[Dict[str, Any]] = []
+    for oid, obj_data in sorted(snap_objects.items()):
+        obj_time = str(obj_data.get("time") or "1970-01-01T00:00:00Z")
+        entry: Dict[str, Any] = {
+            "id": str(oid),
+            "type": str(obj_data["type"]),
+        }
+        attrs_list = [
+            {"name": str(k), "time": obj_time, "value": v}
+            for k, v in sorted(obj_data.get("attributes", {}).items())
+        ]
+        if attrs_list:
+            entry["attributes"] = attrs_list
+        rels_list = o2o_by_source.get(str(oid), [])
+        if rels_list:
+            entry["relationships"] = rels_list
+        objects_doc.append(entry)
+
+    events_doc: List[Dict[str, Any]] = []
+    for eid, ev_data in sorted(snap_events.items()):
+        entry_ev: Dict[str, Any] = {
+            "id": str(eid),
+            "type": str(ev_data["type"]),
+            "time": str(ev_data["time"]),
+        }
+        ev_attrs = [
+            {"name": str(k), "value": v} for k, v in sorted(ev_data.get("attributes", {}).items())
+        ]
+        if ev_attrs:
+            entry_ev["attributes"] = ev_attrs
+        ev_rels = e2o_by_event.get(str(eid), [])
+        if ev_rels:
+            entry_ev["relationships"] = ev_rels
+        events_doc.append(entry_ev)
+
+    return {
+        "objectTypes": object_types_doc,
+        "eventTypes": event_types_doc,
+        "objects": objects_doc,
+        "events": events_doc,
+    }
+
+
+def _serialize_ocel2_xml_bytes(doc: Mapping[str, Any]) -> bytes:
+    """Serialize a native OCEL 2.0 document dictionary to UTF-8 XML-OCEL 2.0 bytes."""
+    root = ET.Element("log")
+
+    obj_types_el = ET.SubElement(root, "object-types")
+    for ot in doc.get("objectTypes", []):
+        ot_el = ET.SubElement(obj_types_el, "object-type", {"name": str(ot["name"])})
+        attrs_el = ET.SubElement(ot_el, "attributes")
+        for attr in ot.get("attributes", []):
+            ET.SubElement(
+                attrs_el,
+                "attribute",
+                {"name": str(attr["name"]), "type": str(attr["type"])},
+            )
+
+    ev_types_el = ET.SubElement(root, "event-types")
+    for et in doc.get("eventTypes", []):
+        et_el = ET.SubElement(ev_types_el, "event-type", {"name": str(et["name"])})
+        attrs_el = ET.SubElement(et_el, "attributes")
+        for attr in et.get("attributes", []):
+            ET.SubElement(
+                attrs_el,
+                "attribute",
+                {"name": str(attr["name"]), "type": str(attr["type"])},
+            )
+
+    objects_el = ET.SubElement(root, "objects")
+    for obj in doc.get("objects", []):
+        o_el = ET.SubElement(
+            objects_el,
+            "object",
+            {"id": str(obj["id"]), "type": str(obj["type"])},
+        )
+        o_attrs = obj.get("attributes", [])
+        if o_attrs:
+            attrs_el = ET.SubElement(o_el, "attributes")
+            for attr in o_attrs:
+                a_el = ET.SubElement(
+                    attrs_el,
+                    "attribute",
+                    {"name": str(attr["name"]), "time": str(attr["time"])},
+                )
+                a_el.text = str(attr["value"])
+        o_rels = obj.get("relationships", [])
+        if o_rels:
+            rels_el = ET.SubElement(o_el, "objects")
+            for rel in o_rels:
+                ET.SubElement(
+                    rels_el,
+                    "relationship",
+                    {
+                        "object-id": str(rel["objectId"]),
+                        "qualifier": str(rel["qualifier"]),
+                    },
+                )
+
+    events_el = ET.SubElement(root, "events")
+    for ev in doc.get("events", []):
+        e_el = ET.SubElement(
+            events_el,
+            "event",
+            {"id": str(ev["id"]), "type": str(ev["type"]), "time": str(ev["time"])},
+        )
+        e_attrs = ev.get("attributes", [])
+        if e_attrs:
+            attrs_el = ET.SubElement(e_el, "attributes")
+            for attr in e_attrs:
+                a_el = ET.SubElement(attrs_el, "attribute", {"name": str(attr["name"])})
+                a_el.text = str(attr["value"])
+        e_rels = ev.get("relationships", [])
+        if e_rels:
+            rels_el = ET.SubElement(e_el, "objects")
+            for rel in e_rels:
+                ET.SubElement(
+                    rels_el,
+                    "relationship",
+                    {
+                        "object-id": str(rel["objectId"]),
+                        "qualifier": str(rel["qualifier"]),
+                    },
+                )
+
+    ET.indent(root, space="  ")
+    xml_body: bytes = bytes(ET.tostring(root, encoding="utf-8"))
+    return b'<?xml version="1.0" encoding="UTF-8"?>\n' + xml_body
+
+
+def _table_columns(curs: sqlite3.Cursor, table_name: str) -> List[str]:
+    """Return ordered column names for `table_name` via SQLite PRAGMA table_info."""
+    rows = curs.execute(f"PRAGMA table_info({_quote_sql_ident(table_name)});").fetchall()
+    return [str(r[1]) for r in rows]
+
+
 def _validate_connection_constraints(
     conn: sqlite3.Connection,
 ) -> Tuple[List[str], List[str]]:
-    """Evaluate all 24 standard OCEL 2.0 relational integrity constraints on an open SQLite connection."""
-    from pm4py.objects.ocel.validation import ocel20_rel_validation
+    """Evaluate all 24 native OCEL 2.0 relational integrity constraints on an open SQLite connection.
 
+    100% pure-Python stdlib SQLite implementation (`ADR-047` / `ADR-055`, zero AGPL dependencies).
+    """
     curs = conn.cursor()
-    satisfied: List[str] = []
-    unsatisfied: List[str] = []
     try:
-        for name, check_fn in ocel20_rel_validation.constraints.items():
-            if check_fn(curs):
-                satisfied.append(str(name))
-            else:
-                unsatisfied.append(str(name))
+        tables = {
+            str(row[0])
+            for row in curs.execute(
+                'SELECT tbl_name FROM sqlite_master WHERE type = "table";'
+            ).fetchall()
+        }
+
+        def _has_cols(tbl: str, required: Sequence[str]) -> bool:
+            if tbl not in tables:
+                return False
+            cols = set(_table_columns(curs, tbl))
+            return all(col in cols for col in required)
+
+        def _check_map_bijective(tbl: str) -> bool:
+            if not _has_cols(tbl, ("ocel_type", "ocel_type_map")):
+                return False
+            rows = curs.execute(
+                f'SELECT "ocel_type", "ocel_type_map" FROM {_quote_sql_ident(tbl)};'  # nosec B608
+            ).fetchall()
+            types = [r[0] for r in rows]
+            maps = [r[1] for r in rows]
+            if any(t is None or str(t).strip() == "" for t in types):
+                return False
+            if any(m is None or str(m).strip() == "" for m in maps):
+                return False
+            return len(set(types)) == len(types) and len(set(maps)) == len(maps)
+
+        def _check_unique_ids(tbl: str) -> bool:
+            if not _has_cols(tbl, ("ocel_id",)):
+                return False
+            null_cnt = int(
+                curs.execute(
+                    f'SELECT COUNT(*) FROM {_quote_sql_ident(tbl)} WHERE "ocel_id" IS NULL OR TRIM("ocel_id") = "";'  # nosec B608
+                ).fetchone()[0]
+            )
+            if null_cnt > 0:
+                return False
+            total_cnt = int(
+                curs.execute(f"SELECT COUNT(*) FROM {_quote_sql_ident(tbl)};").fetchone()[0]  # nosec B608
+            )
+            distinct_cnt = int(
+                curs.execute(
+                    f'SELECT COUNT(DISTINCT "ocel_id") FROM {_quote_sql_ident(tbl)};'  # nosec B608
+                ).fetchone()[0]
+            )
+            return total_cnt == distinct_cnt
+
+        def _check_types_mapped(entity_tbl: str, map_tbl: str) -> bool:
+            if not (_has_cols(entity_tbl, ("ocel_type",)) and _has_cols(map_tbl, ("ocel_type",))):
+                return False
+            unmapped = int(
+                curs.execute(
+                    f"SELECT COUNT(*) FROM {_quote_sql_ident(entity_tbl)} e "  # nosec B608
+                    f'LEFT JOIN {_quote_sql_ident(map_tbl)} m ON e."ocel_type" = m."ocel_type" '
+                    f'WHERE m."ocel_type" IS NULL;'
+                ).fetchone()[0]
+            )
+            return unmapped == 0
+
+        def _check_typed_tables_schema(
+            map_tbl: str, prefix: str, required_cols: Sequence[str]
+        ) -> bool:
+            if not _has_cols(map_tbl, ("ocel_type_map",)):
+                return False
+            maps = [
+                str(r[0])
+                for r in curs.execute(
+                    f'SELECT "ocel_type_map" FROM {_quote_sql_ident(map_tbl)};'  # nosec B608
+                ).fetchall()
+            ]
+            return all(_has_cols(f"{prefix}_{m}", required_cols) for m in maps)
+
+        def _check_event_typed_rows_integrity() -> bool:
+            if not _check_typed_tables_schema("event_map_type", "event", ("ocel_id", "ocel_time")):
+                return False
+            map_rows = curs.execute(
+                'SELECT "ocel_type", "ocel_type_map" FROM "event_map_type";'
+            ).fetchall()
+            for etype, emap in map_rows:
+                tbl = _quote_sql_ident(f"event_{emap}")
+                bad_time = int(
+                    curs.execute(
+                        f'SELECT COUNT(*) FROM {tbl} WHERE "ocel_time" IS NULL OR TRIM("ocel_time") = "";'  # nosec B608
+                    ).fetchone()[0]
+                )
+                if bad_time > 0:
+                    return False
+                orphan = int(
+                    curs.execute(
+                        f'SELECT COUNT(*) FROM {tbl} t LEFT JOIN "event" e '  # nosec B608
+                        f'ON t."ocel_id" = e."ocel_id" '
+                        f'WHERE e."ocel_id" IS NULL OR e."ocel_type" != ?;',
+                        (etype,),
+                    ).fetchone()[0]
+                )
+                if orphan > 0:
+                    return False
+                missing = int(
+                    curs.execute(
+                        f'SELECT COUNT(*) FROM "event" e LEFT JOIN {tbl} t '  # nosec B608
+                        f'ON e."ocel_id" = t."ocel_id" '
+                        f'WHERE e."ocel_type" = ? AND t."ocel_id" IS NULL;',
+                        (etype,),
+                    ).fetchone()[0]
+                )
+                if missing > 0:
+                    return False
+            return True
+
+        def _check_object_typed_rows_integrity() -> bool:
+            if not _check_typed_tables_schema(
+                "object_map_type", "object", ("ocel_id", "ocel_time", "ocel_changed_field")
+            ):
+                return False
+            map_rows = curs.execute(
+                'SELECT "ocel_type", "ocel_type_map" FROM "object_map_type";'
+            ).fetchall()
+            for otype, omap in map_rows:
+                tbl = _quote_sql_ident(f"object_{omap}")
+                orphan = int(
+                    curs.execute(
+                        f'SELECT COUNT(*) FROM {tbl} t LEFT JOIN "object" o '  # nosec B608
+                        f'ON t."ocel_id" = o."ocel_id" '
+                        f'WHERE o."ocel_id" IS NULL OR o."ocel_type" != ?;',
+                        (otype,),
+                    ).fetchone()[0]
+                )
+                if orphan > 0:
+                    return False
+                missing = int(
+                    curs.execute(
+                        f'SELECT COUNT(*) FROM "object" o LEFT JOIN {tbl} t '  # nosec B608
+                        f'ON o."ocel_id" = t."ocel_id" '
+                        f'WHERE o."ocel_type" = ? AND t."ocel_id" IS NULL;',
+                        (otype,),
+                    ).fetchone()[0]
+                )
+                if missing > 0:
+                    return False
+            return True
+
+        def _check_e2o_integrity() -> bool:
+            if not _has_cols("event_object", ("ocel_event_id", "ocel_object_id", "ocel_qualifier")):
+                return False
+            bad = int(
+                curs.execute(
+                    'SELECT COUNT(*) FROM "event_object" eo '
+                    'LEFT JOIN "event" e ON eo."ocel_event_id" = e."ocel_id" '
+                    'LEFT JOIN "object" o ON eo."ocel_object_id" = o."ocel_id" '
+                    'WHERE e."ocel_id" IS NULL OR o."ocel_id" IS NULL OR eo."ocel_qualifier" IS NULL;'
+                ).fetchone()[0]
+            )
+            return bad == 0
+
+        def _check_o2o_integrity() -> bool:
+            if not _has_cols(
+                "object_object", ("ocel_source_id", "ocel_target_id", "ocel_qualifier")
+            ):
+                return False
+            bad = int(
+                curs.execute(
+                    'SELECT COUNT(*) FROM "object_object" oo '
+                    'LEFT JOIN "object" s ON oo."ocel_source_id" = s."ocel_id" '
+                    'LEFT JOIN "object" t ON oo."ocel_target_id" = t."ocel_id" '
+                    'WHERE s."ocel_id" IS NULL OR t."ocel_id" IS NULL OR oo."ocel_qualifier" IS NULL;'
+                ).fetchone()[0]
+            )
+            return bad == 0
+
+        def _check_events_have_e2o_binding() -> bool:
+            if not (
+                _has_cols("event", ("ocel_id",)) and _has_cols("event_object", ("ocel_event_id",))
+            ):
+                return False
+            unbound = int(
+                curs.execute(
+                    'SELECT COUNT(*) FROM "event" e '
+                    'LEFT JOIN "event_object" eo ON e."ocel_id" = eo."ocel_event_id" '
+                    'WHERE eo."ocel_event_id" IS NULL;'
+                ).fetchone()[0]
+            )
+            return unbound == 0
+
+        def _check_pragma_fk_clean() -> bool:
+            return len(curs.execute("PRAGMA foreign_key_check;").fetchall()) == 0
+
+        constraints: List[Tuple[str, bool]] = [
+            ("C01_event_map_type_table_exists", "event_map_type" in tables),
+            ("C02_object_map_type_table_exists", "object_map_type" in tables),
+            ("C03_event_table_exists", "event" in tables),
+            ("C04_object_table_exists", "object" in tables),
+            ("C05_event_object_table_exists", "event_object" in tables),
+            ("C06_object_object_table_exists", "object_object" in tables),
+            (
+                "C07_event_map_type_columns_valid",
+                _has_cols("event_map_type", ("ocel_type", "ocel_type_map")),
+            ),
+            (
+                "C08_object_map_type_columns_valid",
+                _has_cols("object_map_type", ("ocel_type", "ocel_type_map")),
+            ),
+            ("C09_event_columns_valid", _has_cols("event", ("ocel_id", "ocel_type"))),
+            ("C10_object_columns_valid", _has_cols("object", ("ocel_id", "ocel_type"))),
+            (
+                "C11_event_object_columns_valid",
+                _has_cols("event_object", ("ocel_event_id", "ocel_object_id", "ocel_qualifier")),
+            ),
+            (
+                "C12_object_object_columns_valid",
+                _has_cols("object_object", ("ocel_source_id", "ocel_target_id", "ocel_qualifier")),
+            ),
+            ("C13_event_map_type_bijective", _check_map_bijective("event_map_type")),
+            ("C14_object_map_type_bijective", _check_map_bijective("object_map_type")),
+            ("C15_event_ids_unique_non_null", _check_unique_ids("event")),
+            ("C16_object_ids_unique_non_null", _check_unique_ids("object")),
+            ("C17_event_types_mapped", _check_types_mapped("event", "event_map_type")),
+            ("C18_object_types_mapped", _check_types_mapped("object", "object_map_type")),
+            (
+                "C19_event_type_tables_schema_valid",
+                _check_typed_tables_schema("event_map_type", "event", ("ocel_id", "ocel_time")),
+            ),
+            (
+                "C20_object_type_tables_schema_valid",
+                _check_typed_tables_schema(
+                    "object_map_type", "object", ("ocel_id", "ocel_time", "ocel_changed_field")
+                ),
+            ),
+            ("C21_event_typed_rows_and_timestamps_valid", _check_event_typed_rows_integrity()),
+            ("C22_object_typed_rows_integrity_valid", _check_object_typed_rows_integrity()),
+            (
+                "C23_e2o_and_o2o_referential_integrity",
+                _check_e2o_integrity() and _check_o2o_integrity(),
+            ),
+            (
+                "C24_sqlite_fk_and_event_object_bindings_valid",
+                _check_pragma_fk_clean() and _check_events_have_e2o_binding(),
+            ),
+        ]
+
+        satisfied = [name for name, ok in constraints if ok]
+        unsatisfied = [name for name, ok in constraints if not ok]
+        return satisfied, unsatisfied
     finally:
         curs.close()
-    return satisfied, unsatisfied
 
 
 def validate_ocel2_sqlite(db_path: Union[str, Path]) -> Tuple[List[str], List[str]]:
-    """Validate an OCEL 2.0 SQLite database file against the 24 OCEL 2.0 relational constraints.
+    """Validate an OCEL 2.0 SQLite database file against all 24 native OCEL 2.0 relational constraints.
 
     Returns:
         Tuple of `(satisfied_constraints, unsatisfied_constraints)`.
@@ -1777,13 +2215,14 @@ def read_ocel2_sqlite(
     db_path: Union[str, Path],
     *,
     validate: bool = True,
-) -> Any:
-    """Retrieve an OCEL 2.0 log from a SQLite database using `pm4py.read_ocel2_sqlite`.
+) -> OcelLogData:
+    """Retrieve an OCEL 2.0 log natively from SQLite into Pandas DataFrames (`ADR-047` / `ADR-055`).
 
-    Suppresses spurious pandas/pm4py internal timestamp parsing warnings and optionally
-    enforces the 24 OCEL 2.0 relational schema constraints prior to loading.
+    Enforces the 24 OCEL 2.0 relational schema constraints when `validate=True` and returns
+    an `OcelLogData` container exposing `.events`, `.objects`, `.relations`, `.o2o`, and
+    `.object_changes` without importing any AGPL-3.0 libraries.
     """
-    import warnings as _warnings
+    import pandas as pd
 
     path = Path(db_path)
     if not path.exists():
@@ -1796,13 +2235,160 @@ def read_ocel2_sqlite(
                 f"OCEL 2.0 SQLite schema validation failed on constraints: {unsatisfied}"
             )
 
-    import pm4py
+    conn = sqlite3.connect(str(path))
+    try:
+        ev_map_rows = conn.execute(
+            'SELECT "ocel_type", "ocel_type_map" FROM "event_map_type" ORDER BY "ocel_type" ASC;'
+        ).fetchall()
+        obj_map_rows = conn.execute(
+            'SELECT "ocel_type", "ocel_type_map" FROM "object_map_type" ORDER BY "ocel_type" ASC;'
+        ).fetchall()
 
-    with _warnings.catch_warnings():
-        _warnings.simplefilter("ignore", UserWarning)
-        _warnings.simplefilter("ignore", FutureWarning)
-        _warnings.simplefilter("ignore", DeprecationWarning)
-        return pm4py.read_ocel2_sqlite(str(path))
+        event_records: List[Dict[str, Any]] = []
+        event_meta: Dict[str, Tuple[str, str]] = {}
+        for etype, emap in ev_map_rows:
+            tbl = _quote_sql_ident(f"event_{emap}")
+            cur = conn.execute(f'SELECT * FROM {tbl} ORDER BY "ocel_time" ASC, "ocel_id" ASC;')  # nosec B608
+            cols = [d[0] for d in cur.description]
+            for row in cur.fetchall():
+                raw = dict(zip(cols, row, strict=False))
+                eid = str(raw.pop("ocel_id"))
+                etime = str(raw.pop("ocel_time"))
+                event_meta[eid] = (str(etype), etime)
+                rec: Dict[str, Any] = {
+                    "ocel:eid": eid,
+                    "ocel:activity": str(etype),
+                    "ocel:timestamp": pd.to_datetime(etime, utc=True),
+                }
+                for k, v in raw.items():
+                    rec[str(k)] = v
+                event_records.append(rec)
+
+        event_records.sort(key=lambda r: (str(r["ocel:timestamp"]), str(r["ocel:eid"])))
+        events_df = (
+            pd.DataFrame(event_records)
+            if event_records
+            else pd.DataFrame(columns=["ocel:eid", "ocel:activity", "ocel:timestamp"])
+        )
+
+        object_records: Dict[str, Dict[str, Any]] = {}
+        object_types_by_id: Dict[str, str] = {}
+        object_change_records: List[Dict[str, Any]] = []
+        for otype, omap in obj_map_rows:
+            tbl = _quote_sql_ident(f"object_{omap}")
+            cur = conn.execute(f'SELECT * FROM {tbl} ORDER BY "ocel_id" ASC, "ocel_time" ASC;')  # nosec B608
+            cols = [d[0] for d in cur.description]
+            for row in cur.fetchall():
+                raw = dict(zip(cols, row, strict=False))
+                oid = str(raw.pop("ocel_id"))
+                otime = raw.pop("ocel_time")
+                changed_field = raw.pop("ocel_changed_field", None)
+                object_types_by_id[oid] = str(otype)
+                if changed_field is None:
+                    base_rec = object_records.setdefault(
+                        oid, {"ocel:oid": oid, "ocel:type": str(otype)}
+                    )
+                    for k, v in raw.items():
+                        if v is not None:
+                            base_rec[str(k)] = v
+                else:
+                    chg_rec: Dict[str, Any] = {
+                        "ocel:oid": oid,
+                        "ocel:type": str(otype),
+                        "ocel:timestamp": pd.to_datetime(str(otime), utc=True)
+                        if otime is not None
+                        else pd.NaT,
+                        "ocel:field": str(changed_field),
+                    }
+                    for k, v in raw.items():
+                        if v is not None:
+                            chg_rec[str(k)] = v
+                    object_change_records.append(chg_rec)
+
+        objects_list = [object_records[oid] for oid in sorted(object_records)]
+        objects_df = (
+            pd.DataFrame(objects_list)
+            if objects_list
+            else pd.DataFrame(columns=["ocel:oid", "ocel:type"])
+        )
+
+        e2o_records: List[Dict[str, Any]] = []
+        for eid, oid, qual in conn.execute(
+            'SELECT "ocel_event_id", "ocel_object_id", "ocel_qualifier" FROM "event_object" '
+            'ORDER BY "ocel_event_id" ASC, "ocel_object_id" ASC, "ocel_qualifier" ASC;'
+        ).fetchall():
+            eid_s = str(eid)
+            oid_s = str(oid)
+            etype_s, etime_s = event_meta.get(eid_s, ("", "1970-01-01T00:00:00Z"))
+            e2o_records.append(
+                {
+                    "ocel:eid": eid_s,
+                    "ocel:activity": etype_s,
+                    "ocel:timestamp": pd.to_datetime(etime_s, utc=True),
+                    "ocel:oid": oid_s,
+                    "ocel:type": object_types_by_id.get(oid_s, ""),
+                    "ocel:qualifier": str(qual),
+                }
+            )
+        relations_df = (
+            pd.DataFrame(e2o_records)
+            if e2o_records
+            else pd.DataFrame(
+                columns=[
+                    "ocel:eid",
+                    "ocel:activity",
+                    "ocel:timestamp",
+                    "ocel:oid",
+                    "ocel:type",
+                    "ocel:qualifier",
+                ]
+            )
+        )
+
+        o2o_records = [
+            {"ocel:oid": str(src), "ocel:oid_2": str(tgt), "ocel:qualifier": str(qual)}
+            for src, tgt, qual in conn.execute(
+                'SELECT "ocel_source_id", "ocel_target_id", "ocel_qualifier" FROM "object_object" '
+                'ORDER BY "ocel_source_id" ASC, "ocel_target_id" ASC, "ocel_qualifier" ASC;'
+            ).fetchall()
+        ]
+        o2o_df = (
+            pd.DataFrame(o2o_records)
+            if o2o_records
+            else pd.DataFrame(columns=["ocel:oid", "ocel:oid_2", "ocel:qualifier"])
+        )
+
+        object_changes_df = (
+            pd.DataFrame(object_change_records)
+            if object_change_records
+            else pd.DataFrame(columns=["ocel:oid", "ocel:type", "ocel:timestamp", "ocel:field"])
+        )
+
+        return OcelLogData(
+            events=events_df,
+            objects=objects_df,
+            relations=relations_df,
+            o2o=o2o_df,
+            object_changes=object_changes_df,
+        )
+    finally:
+        conn.close()
+
+
+def read_ocel2_json(
+    json_path: Union[str, Path],
+    *,
+    validate: bool = True,
+) -> OcelLogData:
+    """Load an OCEL 2.0 JSON file natively into an `OcelLogData` Pandas bundle (zero AGPL deps)."""
+    path = Path(json_path)
+    if not path.exists():
+        raise StateEncodingError(f"OCEL 2.0 JSON file not found: {path}")
+    if validate:
+        validate_ocel2_json(path)
+    with StateEncoder(":memory:") as encoder:
+        encoder.encode_json(path)
+        return encoder.read_ocel2(validate=validate)
 
 
 # ==============================================================================
@@ -2085,22 +2671,26 @@ def validate_ocel2_json(
     *,
     schema_path: Optional[Union[str, Path]] = None,
 ) -> bool:
-    """Validate an exported JSONOCEL 2.0 file against the official OCEL 2.0 JSON Schema and PM4Py validator.
+    """Validate an exported JSONOCEL 2.0 file natively against the OCEL 2.0 JSON Schema.
 
     Verifies:
-    1. Structural compliance against `OCEL2_JSON_SCHEMA` via `jsonschema.validate` and
-       `pm4py.objects.ocel.validation.jsonocel.apply`.
+    1. Structural compliance against `OCEL2_JSON_SCHEMA` (or custom `schema_path`) via
+       `jsonschema.validate` (Draft 2020-12), with zero AGPL dependencies (`ADR-047`/`ADR-055`).
     2. ISO-8601 timestamp integrity across all events and object attribute entries.
     """
     import jsonschema
-    from pm4py.objects.ocel.validation import jsonocel as pm4py_jsonocel
 
     path = Path(json_path)
     if not path.exists():
         raise StateEncodingError(f"OCEL 2.0 JSON file not found: {path}")
 
     payload = json.loads(path.read_text(encoding="utf-8"))
-    jsonschema.validate(instance=payload, schema=OCEL2_JSON_SCHEMA)
+    active_schema: Dict[str, Any] = (
+        json.loads(Path(schema_path).read_text(encoding="utf-8"))
+        if schema_path is not None
+        else OCEL2_JSON_SCHEMA
+    )
+    jsonschema.validate(instance=payload, schema=active_schema)
 
     # Verify ISO-8601 timestamp formatting on all events and object attributes
     for ev in payload.get("events", []):
@@ -2109,13 +2699,7 @@ def validate_ocel2_json(
         for attr in obj.get("attributes", []):
             _normalize_timestamp(attr.get("time"))
 
-    if schema_path is not None:
-        return bool(pm4py_jsonocel.apply(str(path), str(schema_path)))
-
-    with tempfile.TemporaryDirectory() as tmp_dir:
-        tmp_schema = Path(tmp_dir) / "ocel20_schema.json"
-        tmp_schema.write_text(json.dumps(OCEL2_JSON_SCHEMA), encoding="utf-8")
-        return bool(pm4py_jsonocel.apply(str(path), str(tmp_schema)))
+    return True
 
 
 def export_to_ocel_json(
@@ -2220,6 +2804,7 @@ __all__ = [
     "OCEL2_JSON_SCHEMA",
     "FlatLogParser",
     "OcelEventRecord",
+    "OcelLogData",
     "OcelObjectRelation",
     "OcelObjectTarget",
     "StateEncoder",
@@ -2229,6 +2814,7 @@ __all__ = [
     "ingest_csv_event_stream",
     "ingest_xes_event_log",
     "parse_flat_event_log",
+    "read_ocel2_json",
     "read_ocel2_sqlite",
     "validate_ocel2_json",
     "validate_ocel2_sqlite",

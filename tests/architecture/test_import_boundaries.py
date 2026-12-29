@@ -269,3 +269,19 @@ def test_top_level_import_does_not_load_torch() -> None:
     ]
     proc = subprocess.run(cmd, capture_output=True, text=True)
     assert proc.returncode == 0, f"Importing ewm_engine or experimental leaked torch: {proc.stderr}"
+
+
+@pytest.mark.architecture
+def test_no_in_process_pm4py_imports_outside_agpl_worker() -> None:
+    """ADR-047 & ADR-055: AGPL-3.0 pm4py MUST NEVER be imported in-process outside induction/pm4py_worker.py."""
+    allowed_worker = (SRC_ROOT / "induction" / "pm4py_worker.py").resolve()
+    for py_file in SRC_ROOT.rglob("*.py"):
+        if py_file.resolve() == allowed_worker:
+            continue
+        imports = _extract_imports(py_file, include_function_level=True)
+        for line_no, mod_name in imports:
+            if mod_name == "pm4py" or mod_name.startswith("pm4py."):
+                pytest.fail(
+                    f"AGPL-3.0 quarantine violation (ADR-047/ADR-055) in {py_file}:{line_no} - "
+                    f"in-process import '{mod_name}' is forbidden outside induction/pm4py_worker.py"
+                )
