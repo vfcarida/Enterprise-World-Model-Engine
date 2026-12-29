@@ -16,7 +16,10 @@ from __future__ import annotations
 import importlib.util
 import json
 import uuid
-from typing import Any
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -38,8 +41,29 @@ from ewm_engine.mcp.safety import (
 )
 from ewm_engine.provenance.evidence import EvidenceLevel
 from ewm_engine.serialization.yaml import safe_load_yaml
+from ewm_engine.service.security import (
+    AuditSink,
+    AuthenticationError,
+    AuthorizationError,
+    AuthProvider,
+    BoundedStateStore,
+    Principal,
+    RBACAuthorizer,
+    SecurityAuditEvent,
+)
 from ewm_engine.simulation.engine import SimulationEngine
 from ewm_engine.simulation.scenario import Scenario, ScheduledAction
+
+_MCP_REQUEST_CREDENTIALS: ContextVar[Mapping[str, str] | None] = ContextVar(
+    "_mcp_request_credentials", default=None
+)
+
+
+def _resolve_engine_version() -> str:
+    """Resolve current engine version dynamically from ewm_engine.__version__."""
+    from ewm_engine import __version__
+
+    return str(__version__)
 
 
 def is_mcp_available() -> bool:
@@ -53,17 +77,32 @@ class ServerConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     server_name: str = Field(default="ewm-engine", description="MCP server identifier.")
-    version: str = Field(default="1.5.0", description="EWM Engine semantic release version.")
+    version: str = Field(
+        default_factory=_resolve_engine_version,
+        description="EWM Engine semantic release version.",
+    )
     provenance_strict: bool = Field(
         default=False,
         description="Whether to enforce strict audit mode and default LLM specs to low evidence.",
+    )
+    max_store_entries: int = Field(
+        default=1000,
+        ge=1,
+        description="Maximum LRU entries per in-memory store (mitigates OWASP ASI06).",
     )
 
 
 class EwmMcpServer:
     """High-level MCP Server encapsulating EWM Engine tools, resources, and prompts."""
 
-    def __init__(self, config: ServerConfig | None = None) -> None:
+    def __init__(
+        self,
+        config: ServerConfig | None = None,
+        *,
+        auth_provider: AuthProvider | None = None,
+        authorizer: RBACAuthorizer | None = None,
+        audit_sink: AuditSink | None = None,
+    ) -> None:
         if not is_mcp_available():
             raise SimulationConfigurationError(
                 "The MCP SDK is required for EwmMcpServer. Install via `pip install ewm-engine[mcp]`."
@@ -71,12 +110,18 @@ class EwmMcpServer:
 
         self.config = config or ServerConfig()
         self.policy = ProvenanceStrictPolicy(enabled=self.config.provenance_strict)
+        self.auth_provider = auth_provider
+        self.authorizer = authorizer
+        self.audit_sink = audit_sink
 
-        # In-memory stores for runs, traces, worlds, and induction reports
-        self._runs_store: dict[str, dict[str, Any]] = {}
-        self._traces_store: dict[str, dict[str, Any]] = {}
-        self._worlds_store: dict[str, str] = {}
-        self._induction_reports_store: dict[str, dict[str, Any]] = {}
+        # Bounded, tenant-isolated LRU stores (mitigates OWASP Agentic ASI06)
+        cap = self.config.max_store_entries
+        self._runs_store: BoundedStateStore[dict[str, Any]] = BoundedStateStore(max_entries=cap)
+        self._traces_store: BoundedStateStore[dict[str, Any]] = BoundedStateStore(max_entries=cap)
+        self._worlds_store: BoundedStateStore[str] = BoundedStateStore(max_entries=cap)
+        self._induction_reports_store: BoundedStateStore[dict[str, Any]] = BoundedStateStore(
+            max_entries=cap
+        )
 
         # Instantiate native MCPServer from official SDK
         try:
@@ -93,12 +138,101 @@ class EwmMcpServer:
         self._register_resources()
         self._register_prompts()
 
+    @contextmanager
+    def request_context(self, credentials: Mapping[str, str] | None) -> Iterator[None]:
+        """Bind request credentials for the current execution context without altering tool schemas."""
+        token = _MCP_REQUEST_CREDENTIALS.set(credentials)
+        try:
+            yield
+        finally:
+            _MCP_REQUEST_CREDENTIALS.reset(token)
+
+    def _emit_security_audit(
+        self,
+        *,
+        subject: str,
+        tenant_id: str,
+        action: str,
+        resource: str,
+        decision: Literal["allow", "deny"],
+        reason: str = "",
+    ) -> None:
+        if self.audit_sink is not None:
+            self.audit_sink.record(
+                SecurityAuditEvent(
+                    subject=subject,
+                    tenant_id=tenant_id,
+                    action=action,
+                    resource=resource,
+                    decision=decision,
+                    reason=reason,
+                )
+            )
+
+    def _authorize_request(self, action: str, resource: str) -> Principal | None:
+        """Authenticate and authorize the active MCP call; fail closed when seams are configured."""
+        credentials = _MCP_REQUEST_CREDENTIALS.get()
+        principal: Principal | None = None
+
+        if self.auth_provider is not None:
+            try:
+                principal = self.auth_provider.authenticate(credentials or {})
+            except AuthenticationError:
+                self._emit_security_audit(
+                    subject="anonymous",
+                    tenant_id="default",
+                    action=action,
+                    resource=resource,
+                    decision="deny",
+                    reason="authentication_failed",
+                )
+                raise
+
+        if self.authorizer is not None:
+            if principal is None:
+                self._emit_security_audit(
+                    subject="anonymous",
+                    tenant_id="default",
+                    action=action,
+                    resource=resource,
+                    decision="deny",
+                    reason="missing_principal_for_authorizer",
+                )
+                raise AuthenticationError("Authentication required.")
+            if not self.authorizer.authorize(principal, action, resource):
+                self._emit_security_audit(
+                    subject=principal.subject,
+                    tenant_id=principal.tenant_id,
+                    action=action,
+                    resource=resource,
+                    decision="deny",
+                    reason="rbac_denied",
+                )
+                raise AuthorizationError(
+                    f"Principal '{principal.subject}' is not authorized for '{action}'."
+                )
+
+        if principal is not None:
+            self._emit_security_audit(
+                subject=principal.subject,
+                tenant_id=principal.tenant_id,
+                action=action,
+                resource=resource,
+                decision="allow",
+                reason="authorized",
+            )
+        return principal
+
+    @staticmethod
+    def _tenant_for(principal: Principal | None) -> str:
+        return principal.tenant_id if principal is not None else "default"
+
     @property
     def server(self) -> Any:
         """Underlying SDK server instance."""
         return self._server
 
-    def _parse_world(self, world_yaml: str) -> tuple[World, str]:
+    def _parse_world(self, world_yaml: str, *, tenant_id: str = "default") -> tuple[World, str]:
         """Safely parse a declarative world YAML and return World + world_id."""
         raw_dict = safe_load_yaml(world_yaml)
         if not isinstance(raw_dict, dict):
@@ -152,7 +286,7 @@ class EwmMcpServer:
             world = World(state=state)
 
         world_id = world.initial_state.fingerprint
-        self._worlds_store[world_id] = world_yaml
+        self._worlds_store.set(world_id, world_yaml, tenant_id=tenant_id)
         return world, world_id
 
     def simulate(
@@ -163,13 +297,15 @@ class EwmMcpServer:
         seed: int = 42,
     ) -> dict[str, Any]:
         """Simulate forward trajectories of an enterprise world under candidate assumptions."""
+        principal = self._authorize_request("simulate", "mcp://ewm.simulate")
+        tenant_id = self._tenant_for(principal)
         validated = SimulateInput(
             world_yaml=world_yaml,
             horizon=horizon,
             samples=samples,
             seed=seed,
         )
-        world, world_id = self._parse_world(validated.world_yaml)
+        world, world_id = self._parse_world(validated.world_yaml, tenant_id=tenant_id)
         scenario = Scenario(
             scenario_id=f"mcp-sim-{uuid.uuid4().hex[:8]}",
             name="MCP Forward Simulation",
@@ -196,7 +332,7 @@ class EwmMcpServer:
             "resource_uri": f"ewm://runs/{run_id}",
             "trace_uri": f"ewm://traces/{trace_id}",
         }
-        self._runs_store[run_id] = manifest
+        self._runs_store.set(run_id, manifest, tenant_id=tenant_id)
         mech_exp_dict: dict[str, Any] | None = None
         if result.trajectories:
             from ewm_engine.provenance.explainability import build_verifiable_explanation
@@ -207,13 +343,17 @@ class EwmMcpServer:
             )
             mech_exp_dict = mech_exp.model_dump(mode="json")
 
-        self._traces_store[trace_id] = {
-            "trace_id": trace_id,
-            "fingerprint": result.fingerprint,
-            "provenance": result.provenance.model_dump(),
-            "evidence_level": ev_level.value,
-            "mechanistic_explanation": mech_exp_dict,
-        }
+        self._traces_store.set(
+            trace_id,
+            {
+                "trace_id": trace_id,
+                "fingerprint": result.fingerprint,
+                "provenance": result.provenance.model_dump(),
+                "evidence_level": ev_level.value,
+                "mechanistic_explanation": mech_exp_dict,
+            },
+            tenant_id=tenant_id,
+        )
 
         self.policy.log_invocation(
             tool_name="ewm.simulate",
@@ -242,6 +382,8 @@ class EwmMcpServer:
         horizon: int = 5,
     ) -> dict[str, Any]:
         """Evaluate Pearl three-step counterfactual trajectory deltas under Twin-Rollout coupling."""
+        principal = self._authorize_request("counterfactual", "mcp://ewm.counterfactual")
+        tenant_id = self._tenant_for(principal)
         validated = CounterfactualInput(
             world_yaml=world_yaml,
             intervention=intervention,
@@ -273,7 +415,7 @@ class EwmMcpServer:
                 "message": "Refusing to emit counterfactual point estimate: causal query is structurally non-identifiable.",
             }
 
-        world, _ = self._parse_world(validated.world_yaml)
+        world, _ = self._parse_world(validated.world_yaml, tenant_id=tenant_id)
         engine = SimulationEngine()
 
         # Factual baseline rollout
@@ -345,8 +487,10 @@ class EwmMcpServer:
         action: dict[str, Any],
     ) -> dict[str, Any]:
         """Validate candidate action against operational constraints and physical invariants."""
+        principal = self._authorize_request("check_constraints", "mcp://ewm.check_constraints")
+        tenant_id = self._tenant_for(principal)
         validated = CheckConstraintsInput(world_yaml=world_yaml, action=action)
-        world, _ = self._parse_world(validated.world_yaml)
+        world, _ = self._parse_world(validated.world_yaml, tenant_id=tenant_id)
 
         # Validate action construction
         _ = Action(
@@ -413,6 +557,8 @@ class EwmMcpServer:
         seed: int = 42,
     ) -> dict[str, Any]:
         """Rank candidate policies and action interventions under deep parametric uncertainty."""
+        principal = self._authorize_request("decide", "mcp://ewm.decide")
+        tenant_id = self._tenant_for(principal)
         validated = DecideInput(
             world_yaml=world_yaml,
             candidates=candidates,
@@ -422,7 +568,7 @@ class EwmMcpServer:
             samples=samples,
             seed=seed,
         )
-        world, world_id = self._parse_world(validated.world_yaml)
+        world, world_id = self._parse_world(validated.world_yaml, tenant_id=tenant_id)
 
         from ewm_engine.decision.robustness import evaluate_decision_robustness
         from ewm_engine.evaluation.abstention import ValidityLimitAbstentionGate
@@ -530,15 +676,20 @@ class EwmMcpServer:
 
     def explain(self, identifier: str) -> dict[str, Any]:
         """Retrieve the cryptographic provenance trace DAG for a simulation or decision."""
+        principal = self._authorize_request("explain", f"mcp://ewm.explain/{identifier}")
+        tenant_id = self._tenant_for(principal)
         validated = ExplainInput(identifier=identifier)
         ident = validated.identifier
 
-        if ident in self._traces_store:
-            return self._traces_store[ident]
-        if ident in self._runs_store:
-            return self._runs_store[ident]
-        if ident in self._induction_reports_store:
-            return self._induction_reports_store[ident]
+        trace_hit = self._traces_store.get(ident, tenant_id=tenant_id)
+        if trace_hit is not None:
+            return trace_hit
+        run_hit = self._runs_store.get(ident, tenant_id=tenant_id)
+        if run_hit is not None:
+            return run_hit
+        ind_hit = self._induction_reports_store.get(ident, tenant_id=tenant_id)
+        if ind_hit is not None:
+            return ind_hit
 
         return {
             "identifier": ident,
@@ -555,6 +706,8 @@ class EwmMcpServer:
         known_universe_mechanisms: list[str] | None = None,
     ) -> dict[str, Any]:
         """Audit an LLM or narrative explanation against a recorded VerifiableMechanisticExplanation."""
+        principal = self._authorize_request("verify_explanation", "mcp://ewm.verify_explanation")
+        tenant_id = self._tenant_for(principal)
         from ewm_engine.provenance.explainability import (
             CandidateNarrativeExplanation,
             VerifiableMechanisticExplanation,
@@ -574,9 +727,10 @@ class EwmMcpServer:
             gt_exp = VerifiableMechanisticExplanation.model_validate(validated.explanation_dict)
         elif validated.trace_id is not None:
             tid = validated.trace_id
-            if tid in self._runs_store:
-                tid = str(self._runs_store[tid].get("trace_uri", "")).replace("ewm://traces/", "")
-            trace_entry = self._traces_store.get(tid, {})
+            run_rec = self._runs_store.get(tid, tenant_id=tenant_id)
+            if run_rec is not None:
+                tid = str(run_rec.get("trace_uri", "")).replace("ewm://traces/", "")
+            trace_entry = self._traces_store.get(tid, tenant_id=tenant_id) or {}
             mech_raw = trace_entry.get("mechanistic_explanation")
             if isinstance(mech_raw, dict):
                 gt_exp = VerifiableMechanisticExplanation.model_validate(mech_raw)
@@ -608,6 +762,7 @@ class EwmMcpServer:
         insufficient_causal_evidence: bool = False,
     ) -> dict[str, Any]:
         """Evaluate uncertainty-typed abstention ('DO_NOT_USE_ME_HERE') at the agent boundary."""
+        self._authorize_request("check_abstention", "mcp://ewm.check_abstention")
         from ewm_engine.core.drift import DriftKind, DriftSignal
         from ewm_engine.core.trust import EvidenceGateDecision
         from ewm_engine.evaluation.abstention import ValidityLimitAbstentionGate
@@ -676,37 +831,45 @@ class EwmMcpServer:
 
     def get_world(self, world_id: str) -> str:
         """Read a declarative World specification by SHA-256 fingerprint."""
-        if world_id in self._worlds_store:
-            return self._worlds_store[world_id]
+        principal = self._authorize_request("read", f"ewm://worlds/{world_id}")
+        world_yaml = self._worlds_store.get(world_id, tenant_id=self._tenant_for(principal))
+        if world_yaml is not None:
+            return world_yaml
         return json.dumps({"error": f"World '{world_id}' not found."})
 
     def get_run(self, run_id: str) -> str:
         """Read execution run manifest and summary metrics by run_id."""
-        if run_id in self._runs_store:
-            return json.dumps(self._runs_store[run_id], indent=2)
+        principal = self._authorize_request("read", f"ewm://runs/{run_id}")
+        run_rec = self._runs_store.get(run_id, tenant_id=self._tenant_for(principal))
+        if run_rec is not None:
+            return json.dumps(run_rec, indent=2)
         return json.dumps({"error": f"Run '{run_id}' not found."})
 
     def get_trace(self, trace_id: str) -> str:
         """Read cryptographic Systemic Trace DAG and epistemic audit trail."""
-        if trace_id in self._traces_store:
-            return json.dumps(self._traces_store[trace_id], indent=2)
+        principal = self._authorize_request("read", f"ewm://traces/{trace_id}")
+        trace_rec = self._traces_store.get(trace_id, tenant_id=self._tenant_for(principal))
+        if trace_rec is not None:
+            return json.dumps(trace_rec, indent=2)
         return json.dumps({"error": f"Trace '{trace_id}' not found."})
 
-    def register_induction_report(self, report: Any) -> str:
+    def register_induction_report(self, report: Any, *, tenant_id: str = "default") -> str:
         """Register an InductionReport in the MCP store."""
         rep_dict = report.to_dict() if hasattr(report, "to_dict") else dict(report)
         fp = str(rep_dict.get("sha256_fingerprint", ""))
         if fp:
-            self._induction_reports_store[fp] = rep_dict
+            self._induction_reports_store.set(fp, rep_dict, tenant_id=tenant_id)
         val_fp = rep_dict.get("validation_fingerprint")
         if val_fp:
-            self._induction_reports_store[str(val_fp)] = rep_dict
+            self._induction_reports_store.set(str(val_fp), rep_dict, tenant_id=tenant_id)
         return fp
 
     def get_induction_report(self, fingerprint: str) -> str:
         """Read a cryptographically fingerprinted InductionReport."""
-        if fingerprint in self._induction_reports_store:
-            return json.dumps(self._induction_reports_store[fingerprint], indent=2)
+        principal = self._authorize_request("read", f"ewm://induction/{fingerprint}")
+        rep = self._induction_reports_store.get(fingerprint, tenant_id=self._tenant_for(principal))
+        if rep is not None:
+            return json.dumps(rep, indent=2)
         return json.dumps({"error": f"Induction report '{fingerprint}' not found."})
 
     def author_what_if(self, topic: str = "inventory_transfer") -> str:
@@ -780,7 +943,21 @@ class EwmMcpServer:
 def create_mcp_server(
     server_name: str = "ewm-engine",
     provenance_strict: bool = False,
+    *,
+    max_store_entries: int = 1000,
+    auth_provider: AuthProvider | None = None,
+    authorizer: RBACAuthorizer | None = None,
+    audit_sink: AuditSink | None = None,
 ) -> EwmMcpServer:
     """Factory creating and configuring an EwmMcpServer instance."""
-    config = ServerConfig(server_name=server_name, provenance_strict=provenance_strict)
-    return EwmMcpServer(config)
+    config = ServerConfig(
+        server_name=server_name,
+        provenance_strict=provenance_strict,
+        max_store_entries=max_store_entries,
+    )
+    return EwmMcpServer(
+        config,
+        auth_provider=auth_provider,
+        authorizer=authorizer,
+        audit_sink=audit_sink,
+    )
