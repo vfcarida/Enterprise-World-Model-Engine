@@ -476,6 +476,10 @@ module = [
     "jsonschema.*",
     "pm4py",
     "pm4py.*",
+    "mcp",
+    "mcp.*",
+    "starlette",
+    "starlette.*",
 ]
 ignore_missing_imports = true
 follow_imports = "skip"
@@ -531,9 +535,32 @@ dev = [
 ]
 
 [tool.mutmut]
-paths_to_mutate = "src/ewm_engine/core,src/ewm_engine/simulation,src/ewm_engine/constraints,src/ewm_engine/provenance,src/ewm_engine/durability,src/ewm_engine/verification"
-runner = "python -m pytest -q tests/unit"
-tests_dir = "tests/unit"
+source_paths = ["src"]
+only_mutate = [
+    "src/ewm_engine/core/*",
+    "src/ewm_engine/simulation/*",
+    "src/ewm_engine/constraints/*",
+    "src/ewm_engine/provenance/*",
+    "src/ewm_engine/durability/*",
+    "src/ewm_engine/verification/*",
+]
+pytest_add_cli_args_test_selection = [
+    "tests/unit/test_core.py",
+    "tests/unit/test_spec.py",
+    "tests/unit/test_constraints.py",
+    "tests/unit/test_provenance.py",
+    "tests/unit/test_core_simulation_provenance_coverage.py",
+    "tests/unit/test_durability_events.py",
+    "tests/unit/test_event_stores.py",
+    "tests/unit/test_result_store.py",
+    "tests/unit/test_oracle_graph_verifier.py",
+    "tests/unit/test_core_stl_monitor.py",
+    "tests/unit/test_scm.py",
+    "tests/unit/test_ocel_and_gcm_coverage.py",
+    "tests/unit/test_batched_scale.py",
+    "tests/unit/test_enterprise_seams.py",
+]
+also_copy = ["pytest.ini", "examples/", "schemas/", "conformance/"]
 
 [tool.coverage.run]
 source = ["src/ewm_engine"]

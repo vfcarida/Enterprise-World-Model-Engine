@@ -922,7 +922,7 @@ def check_artifact_to_docs_pipeline(
         if not disk_p.exists():
             errors.append(f"Missing canonical artifact on disk: {rel_path}")
             continue
-        live_sha = hashlib.sha256(disk_p.read_bytes()).hexdigest()
+        live_sha = hashlib.sha256(disk_p.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
         if live_sha != meta.get("file_sha256"):
             errors.append(
                 f"Stale canonical artifact {rel_path}: manifest file_sha256={meta.get('file_sha256')}, disk={live_sha}."
@@ -934,7 +934,7 @@ def check_artifact_to_docs_pipeline(
         if not svg_p.exists():
             errors.append(f"Missing visual artifact on disk: docs/results/artifacts/{svg_file}")
             continue
-        live_sha = hashlib.sha256(svg_p.read_bytes()).hexdigest()
+        live_sha = hashlib.sha256(svg_p.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
         if live_sha != recorded_sha:
             errors.append(
                 f"Stale visual artifact {svg_file}: manifest={recorded_sha}, disk={live_sha}."

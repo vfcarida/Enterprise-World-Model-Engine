@@ -53,5 +53,8 @@ references:
     year: 2024
   - type: standard
     title: "World Model Interchange Format (WMIF) Specification v1.0"
+    authors:
+      - family-names: "Caridá"
+        given-names: "Vinicius"
     url: "https://vfcarida.github.io/Enterprise-World-Model-Engine/specs/wmif-v1/"
     year: 2026

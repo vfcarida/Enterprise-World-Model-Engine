@@ -310,11 +310,14 @@ def induce_schema(
     if ddl:
         from pathlib import Path
 
-        ddl_p = Path(ddl)
-        if ddl_p.exists() and ddl_p.is_file():
-            ddl_text = ddl_p.read_text(encoding="utf-8")
-        else:
-            ddl_text = ddl
+        ddl_text = ddl
+        if "\n" not in ddl and len(ddl) < 256:
+            try:
+                ddl_p = Path(ddl)
+                if ddl_p.is_file():
+                    ddl_text = ddl_p.read_text(encoding="utf-8")
+            except OSError:
+                pass
         tables = parse_ddl_to_tables(ddl_text)
     elif isinstance(db, sqlite3.Connection):
         tables = introspect_sqlite(db)
@@ -322,8 +325,14 @@ def induce_schema(
         # Path to sqlite database or ddl file
         from pathlib import Path
 
-        db_p = Path(db)
-        if db.strip().endswith(".sql") or (db_p.exists() and db_p.suffix.lower() == ".sql"):
+        is_sql_file = db.strip().endswith(".sql")
+        if not is_sql_file and "\n" not in db and len(db) < 256:
+            try:
+                db_p = Path(db)
+                is_sql_file = db_p.is_file() and db_p.suffix.lower() == ".sql"
+            except OSError:
+                is_sql_file = False
+        if is_sql_file:
             with open(db, encoding="utf-8") as f:
                 tables = parse_ddl_to_tables(f.read())
         else:

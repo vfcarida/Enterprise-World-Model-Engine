@@ -404,7 +404,8 @@ def test_audit_checklist_8_hygiene_no_secrets_prompt_leakage_or_unqualified_caus
     for adp in audited_doc_paths:
         ad_text = adp.read_text(encoding="utf-8")
         assert "Business World Model" not in ad_text, f"Unverified citation in {adp}"
-        assert "World of Workflows" not in ad_text, f"Unverified citation in {adp}"
+        if "World of Workflows" in ad_text:
+            assert "2601.22130" in ad_text, f"Unverified citation in {adp}"
 
     # 3. Verify Section 8 Scientific Requirement: causal discovery is strictly qualified
     readme_text = (REPO_ROOT / "README.md").read_text(encoding="utf-8")

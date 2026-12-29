@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
@@ -54,7 +55,8 @@ def test_no_hardcoded_secrets_or_credentials() -> None:
     """AC-023: Scan repository files for accidental secrets, credentials, or private keys."""
     violations: list[str] = []
 
-    for root, dirs, files in Path(REPO_ROOT).walk():
+    for root_str, dirs, files in os.walk(REPO_ROOT):
+        root = Path(root_str)
         # Prune excluded directories in-place
         dirs[:] = [d for d in dirs if d not in EXCLUDE_DIRS]
 

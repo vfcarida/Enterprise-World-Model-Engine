@@ -140,9 +140,15 @@ class WorldSpec(BaseModel):
         """Safely parse world specification from a YAML string or file Path without code execution."""
         from ewm_engine.serialization.yaml import safe_load_yaml
 
-        p = Path(yaml_input) if isinstance(yaml_input, (str, Path)) else None
-        if p is not None and p.is_file():
-            content = p.read_text(encoding="utf-8")
+        content: str
+        if isinstance(yaml_input, Path):
+            content = yaml_input.read_text(encoding="utf-8")
+        elif isinstance(yaml_input, str) and "\n" not in yaml_input and len(yaml_input) < 256:
+            try:
+                p = Path(yaml_input)
+                content = p.read_text(encoding="utf-8") if p.is_file() else yaml_input
+            except OSError:
+                content = yaml_input
         else:
             content = str(yaml_input)
 
