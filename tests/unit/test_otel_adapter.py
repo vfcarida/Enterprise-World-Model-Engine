@@ -321,3 +321,95 @@ def test_missing_opentelemetry_import_error() -> None:
     with patch("ewm_engine.integrations.otel._HAS_OTEL", False):
         with pytest.raises(ImportError, match="pip install ewm-engine\\[otel\\]"):
             OpenTelemetryHook()
+
+
+def test_genai_and_mcp_semantic_conventions_privacy_default_and_opt_in(
+    otel_test_setup: tuple[
+        TracerProvider, InMemorySpanExporter, MeterProvider, InMemoryMetricReader
+    ],
+) -> None:
+    """Verify OTel GenAI & MCP semantic convention spans and default capture_content=False redaction."""
+    from ewm_engine.integrations.otel import GenAIMcpTelemetryAdapter
+    from ewm_engine.mcp.server import create_mcp_server
+
+    tracer_provider, span_exporter, meter_provider, _ = otel_test_setup
+
+    # 1. Default privacy-first adapter (capture_content=False)
+    adapter = GenAIMcpTelemetryAdapter(
+        tracer_provider=tracer_provider,
+        meter_provider=meter_provider,
+    )
+    assert adapter.capture_content is False
+
+    adapter.record_genai_invocation(
+        operation_name="invoke_agent",
+        model="cda-rule-reasoner-v1",
+        input_tokens=128,
+        output_tokens=64,
+        rule_ids=("RULE-FIN-01", "RULE-FIN-02"),
+        prompt_text="TOP_SECRET_PROMPT_DO_NOT_EMIT",
+        completion_text="TOP_SECRET_COMPLETION_DO_NOT_EMIT",
+    )
+
+    # Wire into EwmMcpServer via zero-OTel observer callback
+    mcp_server = create_mcp_server(
+        server_name="ewm-otel-test",
+        telemetry_observer=adapter.on_mcp_event,
+    )
+    sample_yaml = (
+        'schema_version: "1.0.0"\n'
+        "world:\n"
+        '  name: "SECRET_WORLD_PAYLOAD"\n'
+        "entities: []\n"
+        "resources:\n"
+        '  - id: "cash"\n'
+        "    current: 50.0\n"
+    )
+    sim_res = mcp_server.simulate(world_yaml=sample_yaml, horizon=2, samples=1, seed=7)
+
+    spans = span_exporter.get_finished_spans()
+    genai_spans = [s for s in spans if s.name == "gen_ai.invoke_agent"]
+    mcp_spans = [s for s in spans if s.name == "mcp.tool:ewm.simulate"]
+    assert len(genai_spans) == 1
+    assert len(mcp_spans) == 1
+
+    g_attrs = genai_spans[0].attributes or {}
+    assert g_attrs["gen_ai.operation.name"] == "invoke_agent"
+    assert g_attrs["gen_ai.request.model"] == "cda-rule-reasoner-v1"
+    assert g_attrs["gen_ai.usage.input_tokens"] == 128
+    assert g_attrs["gen_ai.usage.output_tokens"] == 64
+    assert g_attrs["ewm.rule_ids"] == ("RULE-FIN-01", "RULE-FIN-02")
+    assert "gen_ai.input.messages" not in g_attrs
+    assert "gen_ai.output.messages" not in g_attrs
+    assert "TOP_SECRET_PROMPT_DO_NOT_EMIT" not in str(g_attrs)
+    assert "TOP_SECRET_COMPLETION_DO_NOT_EMIT" not in str(g_attrs)
+
+    m_attrs = mcp_spans[0].attributes or {}
+    assert m_attrs["mcp.method.name"] == "ewm.simulate"
+    assert m_attrs["mcp.server.name"] == "ewm-otel-test"
+    assert m_attrs["mcp.resource.uri"] == sim_res["resource_uri"]
+    assert m_attrs["ewm.tenant_id"] == "default"
+    assert m_attrs["ewm.fingerprint"] == sim_res["state_fingerprint"]
+    assert "mcp.tool.arguments" not in m_attrs
+    assert "SECRET_WORLD_PAYLOAD" not in str(m_attrs)
+
+    # 2. Explicit opt-in capture_content=True attaches content attributes
+    span_exporter.clear()
+    opt_in_adapter = GenAIMcpTelemetryAdapter(
+        tracer_provider=tracer_provider,
+        meter_provider=meter_provider,
+        capture_content=True,
+    )
+    opt_in_adapter.record_genai_invocation(
+        operation_name="execute_tool",
+        model="cda-rule-reasoner-v1",
+        input_tokens=10,
+        output_tokens=5,
+        prompt_text="OPT_IN_PROMPT",
+        completion_text="OPT_IN_COMPLETION",
+    )
+    opt_spans = span_exporter.get_finished_spans()
+    assert len(opt_spans) == 1
+    opt_attrs = opt_spans[0].attributes or {}
+    assert opt_attrs["gen_ai.input.messages"] == "OPT_IN_PROMPT"
+    assert opt_attrs["gen_ai.output.messages"] == "OPT_IN_COMPLETION"

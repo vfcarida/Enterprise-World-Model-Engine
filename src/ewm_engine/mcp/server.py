@@ -15,8 +15,9 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import time
 import uuid
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any, Literal
@@ -102,6 +103,7 @@ class EwmMcpServer:
         auth_provider: AuthProvider | None = None,
         authorizer: RBACAuthorizer | None = None,
         audit_sink: AuditSink | None = None,
+        telemetry_observer: Callable[[Mapping[str, Any]], None] | None = None,
     ) -> None:
         if not is_mcp_available():
             raise SimulationConfigurationError(
@@ -113,6 +115,7 @@ class EwmMcpServer:
         self.auth_provider = auth_provider
         self.authorizer = authorizer
         self.audit_sink = audit_sink
+        self.telemetry_observer = telemetry_observer
 
         # Bounded, tenant-isolated LRU stores (mitigates OWASP Agentic ASI06)
         cap = self.config.max_store_entries
@@ -227,6 +230,31 @@ class EwmMcpServer:
     def _tenant_for(principal: Principal | None) -> str:
         return principal.tenant_id if principal is not None else "default"
 
+    def _emit_telemetry(
+        self,
+        *,
+        method_name: str,
+        tenant_id: str,
+        start_perf: float,
+        resource_uri: str | None = None,
+        fingerprint: str | None = None,
+        status: str = "ok",
+        error: str | None = None,
+    ) -> None:
+        if self.telemetry_observer is not None:
+            self.telemetry_observer(
+                {
+                    "method_name": method_name,
+                    "server_name": self.config.server_name,
+                    "resource_uri": resource_uri,
+                    "tenant_id": tenant_id,
+                    "fingerprint": fingerprint,
+                    "duration_ms": (time.perf_counter() - start_perf) * 1000.0,
+                    "status": status,
+                    "error": error,
+                }
+            )
+
     @property
     def server(self) -> Any:
         """Underlying SDK server instance."""
@@ -297,6 +325,7 @@ class EwmMcpServer:
         seed: int = 42,
     ) -> dict[str, Any]:
         """Simulate forward trajectories of an enterprise world under candidate assumptions."""
+        t0 = time.perf_counter()
         principal = self._authorize_request("simulate", "mcp://ewm.simulate")
         tenant_id = self._tenant_for(principal)
         validated = SimulateInput(
@@ -360,6 +389,15 @@ class EwmMcpServer:
             input_data=validated.model_dump(),
             output_fingerprint=result.fingerprint,
             evidence_level=ev_level,
+        )
+
+        self._emit_telemetry(
+            method_name="ewm.simulate",
+            tenant_id=tenant_id,
+            start_perf=t0,
+            resource_uri=f"ewm://runs/{run_id}",
+            fingerprint=result.fingerprint,
+            status="ok",
         )
 
         return {
@@ -948,6 +986,7 @@ def create_mcp_server(
     auth_provider: AuthProvider | None = None,
     authorizer: RBACAuthorizer | None = None,
     audit_sink: AuditSink | None = None,
+    telemetry_observer: Callable[[Mapping[str, Any]], None] | None = None,
 ) -> EwmMcpServer:
     """Factory creating and configuring an EwmMcpServer instance."""
     config = ServerConfig(
@@ -960,4 +999,5 @@ def create_mcp_server(
         auth_provider=auth_provider,
         authorizer=authorizer,
         audit_sink=audit_sink,
+        telemetry_observer=telemetry_observer,
     )
