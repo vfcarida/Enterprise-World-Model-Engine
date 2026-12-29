@@ -18,7 +18,7 @@ import argparse
 import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import networkx as nx
 import numpy as np
@@ -198,6 +198,7 @@ def run_p2p_case_study(
     n_intervention_samples: int = 400,
     seed: int = 42,
     input_sqlite: Path | None = None,
+    assignment_mode: Literal["auto", "linear"] = "linear",
 ) -> P2PCaseStudyResult:
     """Execute the full OCEL 2.0 validation + DoWhy-GCM causal intervention study."""
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -227,7 +228,7 @@ def run_p2p_case_study(
         ]
     )
     causal_engine = EngineCausalInterface(dag=dag, seed=seed)
-    causal_engine.assign_mechanisms(hist_df)
+    causal_engine.assign_mechanisms(hist_df, assignment_mode=assignment_mode)
 
     interventional_df = causal_engine.simulate_intervention(
         target_node="approval_delay_hours",

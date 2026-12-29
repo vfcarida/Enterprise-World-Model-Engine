@@ -19,7 +19,7 @@ import warnings
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Any, Dict, List, Literal, Optional, Tuple, Union
 
 import numpy as np
 
@@ -211,8 +211,20 @@ class EngineCausalInterface:
         override_models: bool = True,
         fit: bool = True,
         ocel_table: Optional[str] = None,
+        assignment_mode: Literal["auto", "linear"] = "auto",
     ) -> Dict[str, str]:
-        """Assign and optionally fit causal mechanisms to the SCM using `dowhy.gcm.auto`."""
+        """Assign and optionally fit causal mechanisms to the SCM using `dowhy.gcm`.
+
+        Args:
+            data: Historical `pandas.DataFrame` or path to an OCEL 2.0 SQLite database.
+            override_models: Passed to `dowhy.gcm.auto.assign_causal_mechanisms` when
+                `assignment_mode="auto"`.
+            fit: Whether to fit assigned causal mechanisms immediately on `data`.
+            ocel_table: Optional OCEL 2.0 event table filter when loading from SQLite.
+            assignment_mode: `"auto"` (default) uses `dowhy.gcm.auto.assign_causal_mechanisms`;
+                `"linear"` assigns `EmpiricalDistribution` to roots and linear
+                `AdditiveNoiseModel` to child nodes for fast deterministic fitting.
+        """
         self._topological_nodes = validate_strict_dag(self._dag)
         pd_mod = _import_pandas()
 
@@ -241,11 +253,25 @@ class EngineCausalInterface:
 
         gcm = _import_dowhy_gcm()
         with _scoped_legacy_rng_seed(self._seed):
-            gcm.auto.assign_causal_mechanisms(
-                self._scm,
-                df,
-                override_models=override_models,
-            )
+            if assignment_mode == "linear":
+                for node in self._topological_nodes:
+                    if self._dag.in_degree(node) == 0:
+                        self._scm.set_causal_mechanism(node, gcm.EmpiricalDistribution())
+                    else:
+                        self._scm.set_causal_mechanism(
+                            node,
+                            gcm.AdditiveNoiseModel(gcm.ml.create_linear_regressor()),
+                        )
+            elif assignment_mode == "auto":
+                gcm.auto.assign_causal_mechanisms(
+                    self._scm,
+                    df,
+                    override_models=override_models,
+                )
+            else:
+                raise CausalMechanismError(
+                    f"Unsupported assignment_mode {assignment_mode!r}; expected 'auto' or 'linear'."
+                )
             if fit:
                 gcm.fit(self._scm, df)
                 self._is_fitted = True

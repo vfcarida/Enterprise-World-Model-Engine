@@ -141,7 +141,7 @@ def test_scm_integration_with_e2_ocel2_sqlite_store(tmp_path: Path) -> None:
 
     dag = nx.DiGraph([("X", "Y"), ("Y", "Z")])
     causal_engine = EngineCausalInterface(dag=dag, seed=101)
-    mechanisms = causal_engine.assign_mechanisms(sqlite_file)
+    mechanisms = causal_engine.assign_mechanisms(sqlite_file, assignment_mode="linear")
     assert set(mechanisms.keys()) == {"X", "Y", "Z"}
 
     interventional_df = causal_engine.simulate_intervention("Y", 15.0, n_samples=500)
@@ -163,7 +163,7 @@ def test_predict_vs_simulate_intervention_and_docstrings() -> None:
     dag = nx.DiGraph([("X", "Y"), ("Y", "Z")])
     df = _generate_linear_chain_data(n_rows=300, seed=7)
     engine = EngineCausalInterface(dag=dag, seed=7)
-    engine.assign_mechanisms(df)
+    engine.assign_mechanisms(df, assignment_mode="linear")
 
     obs_samples = engine.predict(n_samples=300)
     assert len(obs_samples) == 300

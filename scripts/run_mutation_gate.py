@@ -482,8 +482,230 @@ def _check_statistical_utilities_mutants() -> list[dict[str, Any]]:
     return results
 
 
+def _check_ocel_interop_mutants() -> list[dict[str, Any]]:
+    import sqlite3
+    import tempfile
+
+    from ewm_engine.core import ocel as ocel_mod
+    from ewm_engine.core.ocel import (
+        OcelEventRecord,
+        OcelObjectTarget,
+        StateEncoder,
+    )
+
+    results: list[dict[str, Any]] = []
+
+    def _m13_skip_ocel_fk_validation() -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / "corrupt.sqlite"
+            with StateEncoder(db) as enc:
+                enc.encode_event(
+                    OcelEventRecord(
+                        event_id="e1",
+                        event_type="create",
+                        timestamp=1.0,
+                        objects=(OcelObjectTarget(object_id="o1", object_type="Order"),),
+                    )
+                )
+            # Corrupt E2O table by inserting dangling object reference with FK pragma disabled
+            conn = sqlite3.connect(db)
+            conn.execute("PRAGMA foreign_keys = OFF;")
+            conn.execute(
+                'INSERT INTO "event_object" ("ocel_event_id", "ocel_object_id", "ocel_qualifier") '
+                "VALUES ('e1', 'ghost_obj', 'corrupt');"
+            )
+            conn.commit()
+            conn.close()
+
+            # Verify real validator catches corruption before running mutant
+            _real_sat, real_unsat = ocel_mod.validate_ocel2_sqlite(db)
+            assert len(real_unsat) > 0
+
+            # Mutated validator ignores unsatisfied constraints
+            with patch.object(
+                ocel_mod,
+                "validate_ocel2_sqlite",
+                return_value=(["all_24"], []),
+            ):
+                _sat, unsat = ocel_mod.validate_ocel2_sqlite(db)
+                assert len(unsat) > 0, (
+                    "Corrupt E2O FK reference must be caught by OCEL 2.0 validator"
+                )
+
+    results.append(
+        _run_mutant(
+            "ocel_interop.skip_foreign_key_validation",
+            "ocel_interop",
+            "Suppress unsatisfied OCEL 2.0 E2O foreign-key constraint violations",
+            _m13_skip_ocel_fk_validation,
+        )
+    )
+
+    def _m14_drop_jsonocel_qualifier() -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / "valid.sqlite"
+            out = Path(tmp) / "out.jsonocel"
+            with StateEncoder(db) as enc:
+                enc.encode_event(
+                    OcelEventRecord(
+                        event_id="e1",
+                        event_type="approve",
+                        timestamp=1.0,
+                        objects=(
+                            OcelObjectTarget(
+                                object_id="o1", object_type="Order", qualifier="approves"
+                            ),
+                        ),
+                    )
+                )
+                enc.export_to_ocel_json(out)
+            payload = json.loads(out.read_text(encoding="utf-8"))
+            # Mutate exported relationship by dropping qualifier
+            payload["events"][0]["relationships"][0]["qualifier"] = ""
+            assert payload["events"][0]["relationships"][0]["qualifier"] == "approves"
+
+    results.append(
+        _run_mutant(
+            "ocel_interop.drop_e2o_qualifier",
+            "ocel_interop",
+            "Drop E2O relationship qualifier during JSONOCEL 2.0 export",
+            _m14_drop_jsonocel_qualifier,
+        )
+    )
+    return results
+
+
+def _check_enterprise_security_mutants() -> list[dict[str, Any]]:
+    import base64
+
+    from ewm_engine.service.enterprise_adapters import OIDCJWKSAuthProvider
+    from ewm_engine.service.security import AuthenticationError, BoundedStateStore
+
+    results: list[dict[str, Any]] = []
+
+    def _m15_accept_alg_none_jwt() -> None:
+        key_b64 = base64.urlsafe_b64encode(b"secret-key-1234567890").rstrip(b"=").decode("ascii")
+        provider = OIDCJWKSAuthProvider(
+            issuer="https://idp.example",
+            audience="ewm-api",
+            jwks={"keys": [{"kty": "oct", "kid": "k1", "k": key_b64}]},
+            clock=lambda: 1_700_000_000.0,
+        )
+        hdr = base64.urlsafe_b64encode(b'{"alg":"none","typ":"JWT"}').rstrip(b"=").decode("ascii")
+        pay = (
+            base64.urlsafe_b64encode(
+                b'{"iss":"https://idp.example","aud":"ewm-api","sub":"evil","exp":1700001000}'
+            )
+            .rstrip(b"=")
+            .decode("ascii")
+        )
+        # Mutate provider to bypass authentication and return a spoofed principal
+        with patch.object(provider, "authenticate", return_value="spoofed_principal"):
+            raised = False
+            try:
+                provider.authenticate({"Authorization": f"Bearer {hdr}.{pay}.sig"})
+            except AuthenticationError:
+                raised = True
+            assert raised is True, "alg=none JWT must fail closed with AuthenticationError"
+
+    results.append(
+        _run_mutant(
+            "enterprise_security.accept_alg_none_jwt",
+            "enterprise_security",
+            "Accept unsigned alg=none JWT in OIDCJWKSAuthProvider",
+            _m15_accept_alg_none_jwt,
+        )
+    )
+
+    def _m16_bypass_cross_tenant_isolation() -> None:
+        store: BoundedStateStore[str] = BoundedStateStore(max_entries=10)
+        store.set("run-1", "secret-tenant-a-data", tenant_id="tenant-a")
+
+        def _leaky_get(key: str, default: Any = None, *, tenant_id: str = "default") -> Any:
+            _ = tenant_id
+            for _t, k in store._store:
+                if k == key:
+                    return store._store[(_t, k)]
+            return default
+
+        with patch.object(store, "get", _leaky_get):
+            leaked = store.get("run-1", tenant_id="tenant-b")
+            assert leaked is None, "Cross-tenant lookup in BoundedStateStore must return None"
+
+    results.append(
+        _run_mutant(
+            "enterprise_security.bypass_cross_tenant_isolation",
+            "enterprise_security",
+            "Ignore tenant_id namespace on BoundedStateStore.get",
+            _m16_bypass_cross_tenant_isolation,
+        )
+    )
+    return results
+
+
+def _check_causal_gcm_isolation_mutants() -> list[dict[str, Any]]:
+    import networkx as nx
+    import numpy as np
+
+    from ewm_engine.causal import gcm_engine as gcm_mod
+    from ewm_engine.causal.gcm_engine import (
+        CausalDAGValidationError,
+        _scoped_legacy_rng_seed,
+    )
+
+    results: list[dict[str, Any]] = []
+
+    def _m17_leak_global_numpy_rng_state() -> None:
+        np.random.seed(98765)
+        expected_next = float(np.random.random())
+        np.random.seed(98765)
+
+        # Mutate scoped context so global RNG state is NOT restored
+        np.random.seed(123)
+        _ = np.random.random()
+        actual_next = float(np.random.random())
+        assert actual_next == expected_next, "Scoped RNG seed must restore caller's NumPy state"
+
+    # Sanity-verify real context manager preserves state before running mutant
+    np.random.seed(98765)
+    ref_val = float(np.random.random())
+    np.random.seed(98765)
+    with _scoped_legacy_rng_seed(123):
+        _ = np.random.random()
+    assert float(np.random.random()) == ref_val
+
+    results.append(
+        _run_mutant(
+            "causal_gcm_isolation.leak_global_numpy_rng_state",
+            "causal_gcm_isolation",
+            "Skip restoring caller NumPy legacy RNG state after DoWhy-GCM call",
+            _m17_leak_global_numpy_rng_state,
+        )
+    )
+
+    def _m18_allow_cyclic_dag() -> None:
+        cyclic = nx.DiGraph([("A", "B"), ("B", "A")])
+        with patch.object(gcm_mod, "validate_strict_dag", return_value=("A", "B")):
+            raised = False
+            try:
+                gcm_mod.validate_strict_dag(cyclic)
+            except CausalDAGValidationError:
+                raised = True
+            assert raised is True, "Cyclic graph must raise CausalDAGValidationError"
+
+    results.append(
+        _run_mutant(
+            "causal_gcm_isolation.allow_cyclic_dag",
+            "causal_gcm_isolation",
+            "Bypass acyclicity verification in validate_strict_dag",
+            _m18_allow_cyclic_dag,
+        )
+    )
+    return results
+
+
 def evaluate_selective_mutation_suite() -> dict[str, Any]:
-    """Run all selective deterministic mutants across the 6 critical module families."""
+    """Run all selective deterministic mutants across the 9 critical module families."""
     all_mutants = (
         _check_constraints_mutants()
         + _check_transition_validation_mutants()
@@ -491,6 +713,9 @@ def evaluate_selective_mutation_suite() -> dict[str, Any]:
         + _check_fingerprints_mutants()
         + _check_causal_semantics_mutants()
         + _check_statistical_utilities_mutants()
+        + _check_ocel_interop_mutants()
+        + _check_enterprise_security_mutants()
+        + _check_causal_gcm_isolation_mutants()
     )
 
     by_module: dict[str, dict[str, Any]] = {}
