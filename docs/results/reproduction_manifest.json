@@ -1,21 +1,21 @@
 {
   "schema_version": "1.2.0",
   "title": "EWM Engine Universal Scientific Reproduction Manifest",
-  "timestamp_start": "2026-12-29T15:39:07.167157+00:00",
-  "timestamp_end": "2026-12-29T15:39:10.581672+00:00",
+  "timestamp_start": "2026-12-29T17:05:25.558600+00:00",
+  "timestamp_end": "2026-12-29T17:05:27.206719+00:00",
   "verification_checks_passed": true,
   "certification_status": "CERTIFIED_RELEASE",
   "certification_reason": "All verification checks passed on a clean working tree at an immutable Git commit.",
   "overall_status": "CERTIFIED_RELEASE",
   "provenance": {
     "git": {
-      "commit": "04416f3afb603fbca4dc2a13a3e1ed9aa58df5c3",
-      "branch": "evol/pdlc-20261229",
+      "commit": "9812c2a8b7b398a63015151cfedc1e27928f1be0",
+      "branch": "evol/v1.7.0-enterprise-and-rigor",
       "dirty": false,
       "dirty_files_count": 0,
       "modified_or_untracked": [],
-      "source_tree_sha256": "eea5a1b6ae351829345e45803595bc7dea9785026a94abf2d8da35150aed53c6",
-      "files_hashed_count": 322
+      "source_tree_sha256": "64e7a8b0d87e52c6fc8087df54b30d0852511a2a4154d2606b6cf02e3613b1ea",
+      "files_hashed_count": 324
     },
     "environment": {
       "platform": "Windows-11-10.0.26300-SP0",
@@ -337,8 +337,8 @@
       "semantic_fingerprint": "EWME-PREREG-20261023-LADDER"
     },
     "benchmarks/mutation_baseline.json": {
-      "file_sha256": "d83ba8891f78d8868f8161ac8541b4b381e572c8c26d1d78ca9fff204c22f3a0",
-      "semantic_fingerprint": "d83ba8891f78d8868f8161ac8541b4b381e572c8c26d1d78ca9fff204c22f3a0"
+      "file_sha256": "40fbcee3e176f95fed7f2c1ed730d93c4f8ccf40fafa5fe22cc4326bf2e682c9",
+      "semantic_fingerprint": "40fbcee3e176f95fed7f2c1ed730d93c4f8ccf40fafa5fe22cc4326bf2e682c9"
     }
   },
   "visual_artifacts": {
@@ -348,5 +348,5 @@
     "enterprise_benchmark_heatmap": "29390b53f960fc312aa18bf2988aeca6f2bc8fab66fabafed5e745b976fac37d",
     "enterprise_shift_recovery": "a5412085aa8a7cba590b7d747d87aec757b09a49bce3d1cd4a9fd3d9f37344a1"
   },
-  "reproduction_fingerprint": "a92623381ee73c4438f2b5dc2cafe1527c623f52af2f3b951bf8514e83c11577"
+  "reproduction_fingerprint": "0c3a0d7cb2a300fe68ecd571838496e8a4c1a3bf8924854323fbad8abce89d07"
 }
