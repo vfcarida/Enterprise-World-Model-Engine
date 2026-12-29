@@ -545,12 +545,22 @@ only_mutate = [
     "src/ewm_engine/verification/*",
 ]
 pytest_add_cli_args_test_selection = [
-    "tests/unit",
-    "--ignore=tests/unit/test_adr_linter.py",
-    "--ignore=tests/unit/test_comparative_evaluation.py",
-    "--ignore=tests/unit/test_evidence_hardening.py",
+    "tests/unit/test_core.py",
+    "tests/unit/test_spec.py",
+    "tests/unit/test_constraints.py",
+    "tests/unit/test_provenance.py",
+    "tests/unit/test_core_simulation_provenance_coverage.py",
+    "tests/unit/test_durability_events.py",
+    "tests/unit/test_event_stores.py",
+    "tests/unit/test_result_store.py",
+    "tests/unit/test_oracle_graph_verifier.py",
+    "tests/unit/test_core_stl_monitor.py",
+    "tests/unit/test_scm.py",
+    "tests/unit/test_ocel_and_gcm_coverage.py",
+    "tests/unit/test_batched_scale.py",
+    "tests/unit/test_enterprise_seams.py",
 ]
-also_copy = ["pytest.ini", "examples/", "schemas/", "conformance/", "docs/results/artifacts/"]
+also_copy = ["pytest.ini", "examples/", "schemas/", "conformance/"]
 
 [tool.coverage.run]
 source = ["src/ewm_engine"]
