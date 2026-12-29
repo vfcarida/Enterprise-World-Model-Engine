@@ -147,6 +147,7 @@ nav:
       - "Flagship: Fraud → Declines → Call-Center Cascade": tutorials/fraud-call-center-cascade.md
       - "ADR-053 Deployment-Shift Walkthrough": tutorials/deployment_shift_walkthrough.md
       - "Enterprise Data Connectors Tutorial": tutorials/connectors.md
+      - "OCEL 2.0 Procure-to-Pay Case Study": tutorials/ocel2-p2p-case-study.md
       - "Corporate Treasury & Liquidity Tutorial": tutorials/finance_tutorial.md
       - "SWE Progressive-Delivery Tutorial": tutorials/swe_tutorial.md
       - "Flagship: CivicFlow Disaster Response": examples/civicflow.md
