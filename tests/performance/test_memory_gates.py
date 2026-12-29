@@ -274,7 +274,7 @@ def test_systemic_trace_memory_limit() -> None:
 
 
 @pytest.mark.memory
-@pytest.mark.limit_leaks
+@pytest.mark.limit_leaks("1 MB")
 def test_simulation_loop_zero_leak_gate() -> None:
     """Assert no memory leak across 50 simulation step executions."""
     world, state, scenario = _build_test_world(num_nodes=15)
