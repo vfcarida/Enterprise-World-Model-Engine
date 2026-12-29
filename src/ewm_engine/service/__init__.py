@@ -7,6 +7,14 @@ orchestration cache adapters.
 
 from __future__ import annotations
 
+from ewm_engine.service.enterprise_adapters import (
+    OIDCJWKSAuthProvider,
+    OriginGuard,
+    RateLimitExceededError,
+    StructuredJsonAuditSink,
+    TokenBucketRateLimiter,
+    create_hs256_jwt,
+)
 from ewm_engine.service.fastapi_app import (
     BuiltInSimulationApp,
     SimulateRequest,
@@ -56,13 +64,19 @@ __all__ = [
     "JobRunner",
     "JobStatus",
     "LocalJobRunner",
+    "OIDCJWKSAuthProvider",
+    "OriginGuard",
     "PrefectTaskAdapter",
     "Principal",
     "RBACAuthorizer",
+    "RateLimitExceededError",
     "RoleBasedAuthorizer",
     "SecurityAuditEvent",
     "SimulateRequest",
     "StaticBearerTokenAuthProvider",
+    "StructuredJsonAuditSink",
+    "TokenBucketRateLimiter",
+    "create_hs256_jwt",
     "create_simulation_app",
     "is_dagster_available",
     "is_fastapi_available",

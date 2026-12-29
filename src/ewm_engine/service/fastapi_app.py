@@ -17,10 +17,16 @@ from pydantic import BaseModel, Field
 from ewm_engine.core.world import World
 from ewm_engine.durability.protocol import ResultStore
 from ewm_engine.exceptions import SimulationConfigurationError
+from ewm_engine.service.enterprise_adapters import (
+    OriginGuard,
+    RateLimitExceededError,
+    TokenBucketRateLimiter,
+)
 from ewm_engine.service.runner import JobRunner
 from ewm_engine.service.security import (
     AuditSink,
     AuthenticationError,
+    AuthorizationError,
     AuthProvider,
     BoundedStateStore,
     Principal,
@@ -72,6 +78,8 @@ class BuiltInSimulationApp:
         auth_provider: AuthProvider | None = None,
         authorizer: RBACAuthorizer | None = None,
         audit_sink: AuditSink | None = None,
+        origin_guard: OriginGuard | None = None,
+        rate_limiter: TokenBucketRateLimiter | None = None,
         max_store_entries: int = 1000,
     ) -> None:
         self.runner = runner
@@ -80,6 +88,8 @@ class BuiltInSimulationApp:
         self.auth_provider = auth_provider
         self.authorizer = authorizer
         self.audit_sink = audit_sink
+        self.origin_guard = origin_guard
+        self.rate_limiter = rate_limiter
         self._job_tenants: BoundedStateStore[str] = BoundedStateStore(max_entries=max_store_entries)
         self._result_tenants: BoundedStateStore[str] = BoundedStateStore(
             max_entries=max_store_entries
@@ -115,6 +125,20 @@ class BuiltInSimulationApp:
         headers: Mapping[str, str] | None,
     ) -> tuple[Principal | None, _AppResponse | None]:
         """Authenticate and authorize an incoming request; fail closed when seams are configured."""
+        if self.origin_guard is not None:
+            try:
+                self.origin_guard.validate(headers)
+            except AuthorizationError as exc:
+                self._emit_audit(
+                    subject="anonymous",
+                    tenant_id="default",
+                    action=action,
+                    resource=resource,
+                    decision="deny",
+                    reason="origin_rejected",
+                )
+                return None, _AppResponse(403, {"detail": str(exc)})
+
         principal: Principal | None = None
         if self.auth_provider is not None:
             try:
@@ -129,6 +153,28 @@ class BuiltInSimulationApp:
                     reason="authentication_failed",
                 )
                 return None, _AppResponse(401, {"detail": str(exc)})
+
+        if self.rate_limiter is not None:
+            rate_key = (
+                f"{principal.tenant_id}:{principal.subject}"
+                if principal is not None
+                else "anonymous"
+            )
+            try:
+                self.rate_limiter.enforce(rate_key)
+            except RateLimitExceededError as exc:
+                self._emit_audit(
+                    subject=principal.subject if principal is not None else "anonymous",
+                    tenant_id=principal.tenant_id if principal is not None else "default",
+                    action=action,
+                    resource=resource,
+                    decision="deny",
+                    reason="rate_limit_exceeded",
+                )
+                return principal, _AppResponse(
+                    429,
+                    {"detail": str(exc), "retry_after_seconds": exc.retry_after_seconds},
+                )
 
         if self.authorizer is not None:
             if principal is None:
@@ -298,6 +344,8 @@ def create_simulation_app(
     auth_provider: AuthProvider | None = None,
     authorizer: RBACAuthorizer | None = None,
     audit_sink: AuditSink | None = None,
+    origin_guard: OriginGuard | None = None,
+    rate_limiter: TokenBucketRateLimiter | None = None,
     max_store_entries: int = 1000,
 ) -> Any:
     """Factory creating a FastAPI application (or zero-dependency dispatcher) backed by JobRunner."""
@@ -313,6 +361,8 @@ def create_simulation_app(
         auth_provider=auth_provider,
         authorizer=authorizer,
         audit_sink=audit_sink,
+        origin_guard=origin_guard,
+        rate_limiter=rate_limiter,
         max_store_entries=max_store_entries,
     )
 
