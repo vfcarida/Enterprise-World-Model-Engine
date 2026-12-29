@@ -346,23 +346,29 @@ def create_simulation_app(
     def readiness_check() -> dict[str, Any]:
         return dispatcher.get("/ready").json()
 
-    @app.post("/simulate")  # type: ignore[untyped-decorator]
-    def submit_simulation(req: SimulateRequest, request: Any = Request) -> dict[str, Any]:
+    def submit_simulation(req: SimulateRequest, request: Any) -> dict[str, Any]:
         """Submit scenario to JobRunner and return tracking job_id and predicted fingerprint."""
-        hdrs = dict(request.headers) if hasattr(request, "headers") else None
+        hdrs = dict(request.headers)
         resp = dispatcher.post("/simulate", json=req.model_dump(), headers=hdrs)
         return _raise_on_error(resp)
 
-    @app.get("/jobs/{job_id}")  # type: ignore[untyped-decorator]
-    def get_job_status(job_id: str, request: Any = Request) -> dict[str, Any]:
+    submit_simulation.__annotations__["request"] = Request
+    app.post("/simulate")(submit_simulation)
+
+    def get_job_status(job_id: str, request: Any) -> dict[str, Any]:
         """Retrieve execution status and metadata for a job."""
-        hdrs = dict(request.headers) if hasattr(request, "headers") else None
+        hdrs = dict(request.headers)
         return _raise_on_error(dispatcher.get(f"/jobs/{job_id}", headers=hdrs))
 
-    @app.get("/results/{fingerprint}")  # type: ignore[untyped-decorator]
-    def get_simulation_result(fingerprint: str, request: Any = Request) -> dict[str, Any]:
+    get_job_status.__annotations__["request"] = Request
+    app.get("/jobs/{job_id}")(get_job_status)
+
+    def get_simulation_result(fingerprint: str, request: Any) -> dict[str, Any]:
         """Retrieve completed simulation result by canonical SHA-256 fingerprint."""
-        hdrs = dict(request.headers) if hasattr(request, "headers") else None
+        hdrs = dict(request.headers)
         return _raise_on_error(dispatcher.get(f"/results/{fingerprint}", headers=hdrs))
+
+    get_simulation_result.__annotations__["request"] = Request
+    app.get("/results/{fingerprint}")(get_simulation_result)
 
     return app

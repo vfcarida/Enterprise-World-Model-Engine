@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import time
+from pathlib import Path
 
 import pytest
 
@@ -264,3 +265,159 @@ def test_mcp_server_enterprise_seams_bounded_store_and_tenant_isolation() -> Non
     # Backwards-compatible zero-auth factory still works identically
     default_server = create_mcp_server()
     assert default_server.config.version == ENGINE_VERSION
+
+
+def test_security_store_edge_cases_and_authorizer_fail_closed(tmp_path: Path) -> None:
+    """Cover BoundedStateStore utility APIs, fail-closed authorizer-only app, and safe path loading."""
+    from ewm_engine.core.spec import WorldSpec
+    from ewm_engine.induction.schema import induce_schema
+
+    store: BoundedStateStore[str] = BoundedStateStore(max_entries=3)
+    assert store.max_entries == 3
+    store.set("a", "v1", tenant_id="t1")
+    store.set("a", "v2", tenant_id="t1")  # update existing key path
+    store.set("b", "v3", tenant_id="t2")
+    assert store.contains("a", tenant_id="t1") is True
+    assert store.contains("a", tenant_id="t2") is False
+    assert store.keys() == ("a", "b")
+    assert store.keys(tenant_id="t1") == ("a",)
+    assert store.tenant_owner("missing") is None
+
+    local_principal = AllowAllLocalAuthProvider().authenticate({})
+    assert local_principal.subject == "local-dev"
+
+    with pytest.raises(ValueError, match="at least one token"):
+        StaticBearerTokenAuthProvider({})
+    with pytest.raises(ValueError, match="max_events"):
+        InMemoryAuditSink(max_events=0)
+
+    # Authorizer without auth_provider must fail closed with 401
+    runner = LocalJobRunner(max_workers=1)
+    world = _build_world()
+    sink = InMemoryAuditSink()
+    authz_only = BuiltInSimulationApp(
+        runner=runner,
+        world=world,
+        authorizer=RoleBasedAuthorizer(),
+        audit_sink=sink,
+    )
+    assert authz_only.get("/jobs/missing").status_code == 401
+    assert authz_only.get("/results/missing").status_code == 401
+    runner.shutdown(wait=True)
+
+    # Safe YAML and SQL file-path loading (guards against Linux Errno 36 on inline strings)
+    yaml_file = tmp_path / "world.yaml"
+    yaml_file.write_text(SAMPLE_MCP_YAML, encoding="utf-8")
+    spec_from_path = WorldSpec.from_yaml(yaml_file)
+    spec_from_str_path = WorldSpec.from_yaml(str(yaml_file))
+    assert spec_from_path.world.name == "Enterprise_Seams_Test_World"
+    assert spec_from_str_path.world.name == "Enterprise_Seams_Test_World"
+
+    sql_file = tmp_path / "schema.sql"
+    sql_file.write_text(
+        "CREATE TABLE items (item_id TEXT PRIMARY KEY, stock REAL CHECK (stock >= 0));\n",
+        encoding="utf-8",
+    )
+    spec_ddl, _rep_ddl = induce_schema(ddl=str(sql_file))
+    spec_db, _rep_db = induce_schema(db=str(sql_file))
+    assert len(spec_ddl.entities) >= 1
+    assert len(spec_db.entities) >= 1
+
+
+def test_fastapi_simulation_app_endpoints_when_fastapi_installed() -> None:
+    """Exercise real FastAPI routes (/health, /ready, /simulate, /jobs, /results) when installed."""
+    from ewm_engine.service.fastapi_app import is_fastapi_available
+
+    if not is_fastapi_available():
+        pytest.skip("fastapi optional extra not installed")
+
+    from starlette.testclient import TestClient
+
+    p_ops = Principal(subject="alice", tenant_id="t1", roles=("operator",))
+    auth = StaticBearerTokenAuthProvider({"tok-ops": p_ops})
+    authz = RoleBasedAuthorizer()
+    sink = InMemoryAuditSink()
+    runner = LocalJobRunner(max_workers=2)
+    world = _build_world()
+
+    app = create_simulation_app(
+        runner=runner,
+        world=world,
+        auth_provider=auth,
+        authorizer=authz,
+        audit_sink=sink,
+    )
+    client = TestClient(app)
+    assert client.get("/health").status_code == 200
+    assert client.get("/ready").status_code == 200
+
+    # Missing auth -> 401
+    scenario_payload = {
+        "scenario": Scenario(scenario_id="fa_scn", horizon=2, samples=1).model_dump()
+    }
+    assert client.post("/simulate", json=scenario_payload).status_code == 401
+
+    hdrs = {"Authorization": "Bearer tok-ops"}
+    resp = client.post("/simulate", json=scenario_payload, headers=hdrs)
+    assert resp.status_code == 200
+    body = resp.json()
+    job_id = body["job_id"]
+    fp = body["fingerprint"]
+
+    for _ in range(50):
+        if runner.get_job(job_id).status == JobStatus.COMPLETED:
+            break
+        time.sleep(0.05)
+
+    assert client.get(f"/jobs/{job_id}", headers=hdrs).status_code == 200
+    assert client.get(f"/results/{fp}", headers=hdrs).status_code == 200
+    assert client.get("/jobs/nonexistent", headers=hdrs).status_code == 404
+    runner.shutdown(wait=True)
+
+
+def test_genai_mcp_telemetry_error_and_optional_attributes() -> None:
+    """Cover error status and optional GenAI/MCP span attributes in GenAIMcpTelemetryAdapter."""
+    from opentelemetry.sdk.metrics import MeterProvider
+    from opentelemetry.sdk.metrics.export import InMemoryMetricReader
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+    from ewm_engine.integrations.otel import GenAIMcpTelemetryAdapter
+
+    exporter = InMemorySpanExporter()
+    tp = TracerProvider()
+    tp.add_span_processor(SimpleSpanProcessor(exporter))
+    reader = InMemoryMetricReader()
+    mp = MeterProvider(metric_readers=[reader])
+
+    adapter = GenAIMcpTelemetryAdapter(tracer_provider=tp, meter_provider=mp, capture_content=True)
+    adapter.record_mcp_invocation(
+        method_name="ewm_simulate",
+        resource_uri="ewm://runs/1",
+        tenant_id="t1",
+        fingerprint="abc123",
+        duration_ms=12.5,
+        status="error",
+        error_message="constraint violation",
+        tool_arguments='{"horizon": 5}',
+        tool_result='{"error": "boom"}',
+    )
+    adapter.record_genai_invocation(
+        operation_name="reason",
+        model="local-rule-engine",
+        input_tokens=10,
+        output_tokens=5,
+        rule_ids=("R1",),
+        prompt_version="v1",
+        duration_ms=4.2,
+        error_message="rule parse failed",
+        prompt_text="prompt",
+        completion_text="completion",
+    )
+    spans = exporter.get_finished_spans()
+    assert len(spans) == 2
+    assert spans[0].attributes is not None
+    assert spans[0].attributes["mcp.resource.uri"] == "ewm://runs/1"
+    assert spans[1].attributes is not None
+    assert spans[1].attributes["ewm.prompt_version"] == "v1"
