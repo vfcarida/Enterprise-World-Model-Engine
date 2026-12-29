@@ -18,6 +18,7 @@ verify: lint typecheck
 	uv lock --check
 	pytest tests/unit/ tests/contract/ tests/security/ tests/architecture/ tests/property/ -n auto -q
 	python scripts/check_release_truth.py
+	python scripts/check_doc_links.py
 	python scripts/check_adr_links.py
 	python scripts/check_action_pins.py
 

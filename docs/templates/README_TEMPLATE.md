@@ -93,11 +93,11 @@ If you use this software in your research, please cite:
 
 ## License
 
-Apache License 2.0. See [LICENSE](../../LICENSE) for details.
+Apache License 2.0. See [LICENSE](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/LICENSE) for details.
 
 ## Contributing
 
-See [CONTRIBUTING.md](../../CONTRIBUTING.md) for setup, test/lint commands, and PR guidelines.
+See [CONTRIBUTING.md](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/CONTRIBUTING.md) for setup, test/lint commands, and PR guidelines.
 
 ## Author
 
