@@ -421,3 +421,54 @@ def test_genai_mcp_telemetry_error_and_optional_attributes() -> None:
     assert spans[0].attributes["mcp.resource.uri"] == "ewm://runs/1"
     assert spans[1].attributes is not None
     assert spans[1].attributes["ewm.prompt_version"] == "v1"
+
+
+def test_ocel_file_path_and_inline_ingestion_guards(tmp_path: Path) -> None:
+    """Cover file-path and inline-string branches in StateEncoder XML/CSV/XES ingestion."""
+    from ewm_engine.core.ocel import StateEncoder
+
+    xml_payload = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        "<log>"
+        "<objects><object id='o1' type='order'/></objects>"
+        "<events><event id='e1' type='created' time='2026-01-01T00:00:00Z'>"
+        "<objects><relationship object-id='o1' qualifier='primary'/></objects>"
+        "</event></events>"
+        "</log>"
+    )
+    csv_payload = (
+        "event_id,event_type,timestamp,objects\ne2,shipped,2026-01-01T01:00:00Z,order:o1\n"
+    )
+    xes_payload = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        "<log>"
+        "<trace>"
+        '<string key="concept:name" value="case_1"/>'
+        "<event>"
+        '<string key="concept:name" value="approved"/>'
+        '<date key="time:timestamp" value="2026-01-01T02:00:00Z"/>'
+        "</event>"
+        "</trace>"
+        "</log>"
+    )
+
+    xml_file = tmp_path / "events.xml"
+    csv_file = tmp_path / "events.csv"
+    xes_file = tmp_path / "events.xes"
+    xml_file.write_text(xml_payload, encoding="utf-8")
+    csv_file.write_text(csv_payload, encoding="utf-8")
+    xes_file.write_text(xes_payload, encoding="utf-8")
+
+    enc = StateEncoder(":memory:")
+    enc_inline = StateEncoder(":memory:")
+    try:
+        assert enc.encode_xml(str(xml_file)) == 1
+        assert enc.ingest_csv(str(csv_file)) == 1
+        assert enc.ingest_xes(str(xes_file)) == 1
+        # Also test inline strings (including >256-byte inline payload)
+        assert enc_inline.encode_xml(xml_payload + (" " * 260)) == 1
+        assert enc_inline.ingest_csv(csv_payload) == 1
+        assert enc_inline.ingest_xes(xes_payload + (" " * 260)) == 1
+    finally:
+        enc.close()
+        enc_inline.close()

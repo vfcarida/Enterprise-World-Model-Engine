@@ -18,6 +18,8 @@ jobs:
   codspeed:
     name: CodSpeed Instrumentation Benchmark Gate
     runs-on: ubuntu-24.04
+    env:
+      HAS_CODSPEED_TOKEN: ${{ secrets.CODSPEED_TOKEN != '' }}
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@351661ca32ac09a36dc5ee2d536e3128f2a3c8ed # v2.22.0
@@ -37,9 +39,14 @@ jobs:
       - name: Install dependencies
         run: uv sync --extra dev
 
-      - name: Run CodSpeed Curated Benchmarks
+      - name: Run CodSpeed Curated Benchmarks (Instrumented)
+        if: env.HAS_CODSPEED_TOKEN == 'true'
         uses: CodSpeedHQ/action@01e9a8a1ba73bc29137fe35fcee980e6c565fe16 # v5.8.3
         with:
           mode: simulation
           token: ${{ secrets.CODSPEED_TOKEN }}
           run: uv run pytest benchmarks/test_curated_benchmarks.py --codspeed -v
+
+      - name: Run Curated Benchmarks (Local Smoke Gate without CodSpeed Token)
+        if: env.HAS_CODSPEED_TOKEN != 'true'
+        run: uv run pytest benchmarks/test_curated_benchmarks.py -v

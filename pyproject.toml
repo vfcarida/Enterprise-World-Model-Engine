@@ -550,7 +550,7 @@ pytest_add_cli_args_test_selection = [
     "--ignore=tests/unit/test_comparative_evaluation.py",
     "--ignore=tests/unit/test_evidence_hardening.py",
 ]
-also_copy = ["pytest.ini", "examples/", "schemas/", "conformance/"]
+also_copy = ["pytest.ini", "examples/", "schemas/", "conformance/", "docs/results/artifacts/"]
 
 [tool.coverage.run]
 source = ["src/ewm_engine"]
