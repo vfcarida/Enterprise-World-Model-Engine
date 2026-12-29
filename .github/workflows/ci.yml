@@ -182,7 +182,7 @@ jobs:
           persist-credentials: false
 
       - name: Validate CITATION.cff
-        uses: citation-file-format/cffconvert-github-action@4cf11baa70a673bfec112acf80073161f4ba332b # 2.0.0
+        uses: citation-file-format/cffconvert-github-action@4cf11baa70a673bfdf9dad0acc7ee33b3f4b6084 # 2.0.0
         with:
           args: "--validate"
 
@@ -227,7 +227,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@1641328005b630e69882bf6b9fb543eb3fef0437 # v5.1.0
+        uses: astral-sh/setup-uv@887a942a15af3a7626099df99e897a18d9e5ab3a # v5.1.0
 
       - name: Run Pyrefly Type Check
         run: uvx pyrefly check src
