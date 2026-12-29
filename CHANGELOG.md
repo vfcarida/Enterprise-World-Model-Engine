@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-29
+
 ### Added
 - **Native Apache-2.0 OCEL 2.0 Interop (`ADR-055`)**: Pure-Python 24-constraint SQLite validator, native `OcelLogData` Pandas loader (`read_ocel2_sqlite`, `read_ocel2_json`), native JSONOCEL 2.0 + `jsonschema` Draft 2020-12 validation, and native XML-OCEL 2.0 export in `ewm_engine.core.ocel`, plus AST boundary enforcement in `tests/architecture/test_import_boundaries.py`.
 - **Dual-Track Open-Core Enterprise Seams (`ADR-056`)**: Zero-dependency `AuthProvider`, `RBACAuthorizer`, `AuditSink`, `Principal`, `SecurityAuditEvent`, `BoundedStateStore` (deterministic LRU with `(tenant_id, key)` isolation), and four minimal reference implementations (`AllowAllLocalAuthProvider`, `StaticBearerTokenAuthProvider`, `RoleBasedAuthorizer`, `InMemoryAuditSink`) in `ewm_engine.service.security`, wired optionally into `BuiltInSimulationApp`, `create_simulation_app` (with `/ready` probe), and `EwmMcpServer` (with `request_context()`).
