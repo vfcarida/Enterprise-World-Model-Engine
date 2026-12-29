@@ -112,7 +112,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: uv sync --extra dev
+        run: uv sync --extra dev --extra finance --extra causal --extra swe
 
       - name: Run Ruff Lint
         run: uv run ruff check src tests examples benchmarks
@@ -137,7 +137,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: uv sync --extra dev
+        run: uv sync --extra dev --extra finance --extra causal --extra swe
 
       - name: Run Ruff Format Check
         run: uv run ruff format --check src tests examples benchmarks
@@ -162,7 +162,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: uv sync --extra dev
+        run: uv sync --extra dev --extra finance --extra causal --extra swe
 
       - name: Run Mypy
         run: uv run mypy src tests examples benchmarks
@@ -295,10 +295,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Install dependencies
-        run: uv sync --extra dev
+        run: uv sync --extra dev --extra finance --extra causal --extra swe
 
-      - name: Run Unit Tests with Branch Coverage & Parallelism
-        run: uv run pytest tests/unit -n auto --dist worksteal --cov=ewm_engine --cov-branch --cov-report=xml --cov-report=term-missing
+      - name: Run Unit & Core Certified Tests with Branch Coverage & Parallelism
+        run: uv run pytest tests/unit tests/contract --ignore=tests/contract/test_packaging.py tests/integration tests/regression tests/numerical tests/architecture tests/security tests/benchmark/test_enterpriseops_gym_e8.py tests/test_causal_gcm.py tests/test_cda_dynamics.py tests/test_finance_immutable_ledger.py tests/test_ocel_interop.py tests/test_ocel_state.py tests/test_swe_dynamic_rca.py tests/core/test_state_immutability_and_branching.py tests/core/test_hybrid_router_and_causal_fabric.py tests/core/test_learned_calibration_and_ood.py tests/core/test_finance_double_entry_and_liquidity.py tests/core/test_swe_dag_and_concurrency.py -n auto --dist worksteal --cov=ewm_engine --cov-branch --cov-report=xml --cov-report=term-missing
 
       - name: Enforce Diff-Cover Patch Coverage Gate (>=90%)
         if: github.event_name == 'pull_request' && matrix.os == 'ubuntu-latest' && matrix.python-version == '3.11'
@@ -349,7 +349,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: uv sync --extra dev
+        run: uv sync --extra dev --extra finance --extra causal --extra swe
 
       - name: Run Property Tests with CI Profile
         env:
@@ -376,7 +376,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: uv sync --extra dev
+        run: uv sync --extra dev --extra finance --extra causal --extra swe
 
       - name: Run Untrusted Input Fuzz Smoke
         run: uv run python scripts/run_fuzz_smoke.py --max-seconds 5.0
@@ -401,7 +401,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: uv sync --extra dev
+        run: uv sync --extra dev --extra finance --extra causal --extra swe
 
       - name: Run Integration Tests
         run: uv run pytest tests/integration
@@ -426,7 +426,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: uv sync --extra dev
+        run: uv sync --extra dev --extra finance --extra causal --extra swe
 
       - name: Run Contract Tests
         run: uv run pytest tests/contract
@@ -451,7 +451,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: uv sync --extra dev
+        run: uv sync --extra dev --extra finance --extra causal --extra swe
 
       - name: Run Security Tests
         run: uv run pytest tests/security
@@ -476,7 +476,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: uv sync --extra dev
+        run: uv sync --extra dev --extra finance --extra causal --extra swe
 
       - name: Run Example Tests
         run: uv run pytest tests/examples
@@ -504,7 +504,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: uv sync --extra dev
+        run: uv sync --extra dev --extra finance --extra causal --extra swe
 
       - name: Run Architecture Tests
         run: uv run pytest tests/architecture
@@ -593,7 +593,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: uv sync --extra dev
+        run: uv sync --extra dev --extra finance --extra causal --extra swe
 
       - name: Run Deterministic Memory Gates with memray
         run: uv run pytest tests/performance/test_memory_gates.py --memray -v
@@ -618,7 +618,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: uv sync --extra dev
+        run: uv sync --extra dev --extra finance --extra causal --extra swe
 
       - name: Run Numerical Tests
         run: uv run pytest tests/numerical/ -v
@@ -670,7 +670,32 @@ jobs:
           EXTRAS_PROFILE: ${{ matrix.extras-profile }}
         run: |
           /tmp/extras_env/bin/python -c "import ewm_engine; from ewm_engine import World, WorldState, SimulationEngine; print('Profile OK:', '${EXTRAS_PROFILE}', ewm_engine.__version__)"
-          /tmp/extras_env/bin/pytest tests/unit/test_optional_dependencies.py tests/unit/test_core_flow.py -q
+          /tmp/extras_env/bin/pytest tests/packaging/test_core_only_import.py tests/unit/test_core.py -q
+
+  core-and-domain-tests:
+    name: Core, Domain, Vertical & Regression Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@351661ca32ac09a36dc5ee2d536e3128f2a3c8ed # v2.22.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Python and uv
+        uses: ./.github/actions/setup-python-uv
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: uv sync --extra dev --extra finance --extra causal --extra swe --extra induction
+
+      - name: Run Core, E1-E10, Vertical & Regression Suites
+        run: uv run pytest tests/core tests/regression tests/routing tests/financial tests/aiops tests/graph tests/test_cda_dynamics.py tests/test_finance_immutable_ledger.py tests/test_ocel_interop.py tests/test_ocel_state.py tests/test_swe_dynamic_rca.py tests/test_causal_gcm.py -n auto --dist worksteal
 
   ci-gates:
     name: All CI Quality Gates Passed
@@ -686,6 +711,7 @@ jobs:
       - pip-audit
       - packaging-tests
       - unit-tests
+      - core-and-domain-tests
       - property-tests
       - integration-tests
       - contract-tests
@@ -713,6 +739,7 @@ jobs:
           if [[ "${{ needs.pip-audit.result }}" != "success" ]]; then failures+=("pip-audit"); fi
           if [[ "${{ needs.packaging-tests.result }}" != "success" ]]; then failures+=("packaging-tests"); fi
           if [[ "${{ needs.unit-tests.result }}" != "success" ]]; then failures+=("unit-tests"); fi
+          if [[ "${{ needs.core-and-domain-tests.result }}" != "success" ]]; then failures+=("core-and-domain-tests"); fi
           if [[ "${{ needs.property-tests.result }}" != "success" ]]; then failures+=("property-tests"); fi
           if [[ "${{ needs.integration-tests.result }}" != "success" ]]; then failures+=("integration-tests"); fi
           if [[ "${{ needs.contract-tests.result }}" != "success" ]]; then failures+=("contract-tests"); fi
@@ -729,4 +756,4 @@ jobs:
             echo "CI Gate Check FAILED! Failed jobs: ${failures[*]}"
             exit 1
           fi
-          echo "All 21 CI quality gates passed successfully."
+          echo "All 22 CI quality gates passed successfully."

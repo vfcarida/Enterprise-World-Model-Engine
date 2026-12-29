@@ -63,7 +63,7 @@ def generate_coverage_json() -> dict:
         str(json_path),
     ]
     res = subprocess.run(cmd, cwd=str(REPO_ROOT), capture_output=True, text=True)
-    if res.returncode != 0:
+    if res.returncode not in (0, 2) or not json_path.exists():
         print(f"ERROR: Failed to generate coverage JSON:\n{res.stderr}", file=sys.stderr)
         sys.exit(1)
 

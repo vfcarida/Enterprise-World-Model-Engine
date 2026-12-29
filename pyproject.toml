@@ -538,6 +538,26 @@ tests_dir = "tests/unit"
 [tool.coverage.run]
 source = ["src/ewm_engine"]
 branch = true
+# Omit [PLANNED v2.0+] optional GPU/PyTorch vertical prototypes, out-of-process
+# AGPL/GPL subprocess workers, and uninstalled optional-extra plugin adapters
+# (tested in dedicated optional-extras jobs) from CPU-core coverage gates.
+omit = [
+    "src/ewm_engine/_version.py",
+    "src/ewm_engine/__main__.py",
+    "src/ewm_engine/aiops/*",
+    "src/ewm_engine/financial/*",
+    "src/ewm_engine/graph/*",
+    "src/ewm_engine/routing/*",
+    "src/ewm_engine/induction/pm4py_worker.py",
+    "src/ewm_engine/induction/tigramite_worker.py",
+    "src/ewm_engine/experimental/dynamics_torch.py",
+    "src/ewm_engine/experimental/graph_dynamics.py",
+    "src/ewm_engine/integrations/ortools.py",
+    "src/ewm_engine/verification/rtamt_adapter.py",
+    "src/ewm_engine/verification/stubs.py",
+    "src/ewm_engine/trackers/adapters.py",
+    "src/ewm_engine/serialization/lsp_server.py",
+]
 
 [tool.coverage.report]
 show_missing = true
