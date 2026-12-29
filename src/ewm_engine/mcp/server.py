@@ -133,7 +133,7 @@ class EwmMcpServer:
             self._server = MCPServer(self.config.server_name)
         except ImportError:
             # Fallback for mcp < 2.0 FastMCP wrapper
-            from mcp.server.fastmcp import FastMCP  # type: ignore[attr-defined]
+            from mcp.server.fastmcp import FastMCP
 
             self._server = FastMCP(self.config.server_name)
 

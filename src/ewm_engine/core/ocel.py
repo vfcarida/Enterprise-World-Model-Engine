@@ -1037,10 +1037,14 @@ class StateEncoder:
         if isinstance(xml_input, Path):
             xml_text = xml_input.read_text(encoding="utf-8")
         else:
-            p = Path(xml_input) if "\n" not in xml_input and len(xml_input) < 260 else None
-            xml_text = (
-                p.read_text(encoding="utf-8") if (p is not None and p.is_file()) else xml_input
-            )
+            xml_text = xml_input
+            if "\n" not in xml_input and len(xml_input) < 256:
+                try:
+                    p = Path(xml_input)
+                    if p.is_file():
+                        xml_text = p.read_text(encoding="utf-8")
+                except OSError:
+                    pass
 
         try:
             root = _safe_parse_xml_root(xml_text)
@@ -1388,9 +1392,16 @@ class StateEncoder:
                     batch_size=batch_size,
                 )
         if isinstance(csv_input, str):
-            p = Path(csv_input) if "\n" not in csv_input and len(csv_input) < 260 else None
-            if p is not None and p.is_file():
-                with open(p, encoding="utf-8", newline="") as f:
+            csv_file: Path | None = None
+            if "\n" not in csv_input and len(csv_input) < 256:
+                try:
+                    p = Path(csv_input)
+                    if p.is_file():
+                        csv_file = p
+                except OSError:
+                    pass
+            if csv_file is not None:
+                with open(csv_file, encoding="utf-8", newline="") as f:
                     return self._ingest_csv_reader(
                         csv.DictReader(f),
                         event_id_col=event_id_col,
@@ -1602,10 +1613,14 @@ class StateEncoder:
         if isinstance(xes_input, Path):
             xes_text = xes_input.read_text(encoding="utf-8")
         else:
-            p = Path(xes_input) if "\n" not in xes_input and len(xes_input) < 260 else None
-            xes_text = (
-                p.read_text(encoding="utf-8") if (p is not None and p.is_file()) else xes_input
-            )
+            xes_text = xes_input
+            if "\n" not in xes_input and len(xes_input) < 256:
+                try:
+                    p = Path(xes_input)
+                    if p.is_file():
+                        xes_text = p.read_text(encoding="utf-8")
+                except OSError:
+                    pass
 
         try:
             root = _safe_parse_xml_root(xes_text)
