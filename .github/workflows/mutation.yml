@@ -44,7 +44,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: uv sync --extra dev --extra finance --extra causal --extra swe --extra mcp
+        run: uv sync --extra dev --extra finance --extra causal --extra swe --extra mcp --extra serve
 
       - name: Run Changed-Lines Mutation Gate
         env:
@@ -73,7 +73,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: uv sync --extra dev --extra finance --extra causal --extra swe --extra mcp
+        run: uv sync --extra dev --extra finance --extra causal --extra swe --extra mcp --extra serve
 
       - name: Execute Full-Core Mutation Run
         run: |

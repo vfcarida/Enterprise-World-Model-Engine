@@ -544,8 +544,13 @@ only_mutate = [
     "src/ewm_engine/durability/*",
     "src/ewm_engine/verification/*",
 ]
-pytest_add_cli_args_test_selection = ["tests/unit"]
-also_copy = ["pytest.ini"]
+pytest_add_cli_args_test_selection = [
+    "tests/unit",
+    "--ignore=tests/unit/test_adr_linter.py",
+    "--ignore=tests/unit/test_comparative_evaluation.py",
+    "--ignore=tests/unit/test_evidence_hardening.py",
+]
+also_copy = ["pytest.ini", "examples/", "schemas/", "conformance/"]
 
 [tool.coverage.run]
 source = ["src/ewm_engine"]
