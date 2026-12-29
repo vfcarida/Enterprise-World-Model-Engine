@@ -349,7 +349,7 @@ source = "vcs"
 
 [tool.hatch.version.raw-options]
 local_scheme = "no-local-version"
-fallback_version = "1.5.0"
+fallback_version = "1.6.0"
 
 [tool.hatch.build.hooks.vcs]
 version-file = "src/ewm_engine/_version.py"

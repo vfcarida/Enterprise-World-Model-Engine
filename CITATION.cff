@@ -7,8 +7,8 @@ authors:
     given-names: "Vinicius"
     email: "vfcarida@gmail.com"
     affiliation: "Independent Researcher"
-version: 1.5.0
-date-released: 2026-10-07
+version: 1.6.0
+date-released: 2026-12-29
 license: Apache-2.0
 repository-code: "https://github.com/vfcarida/Enterprise-World-Model-Engine"
 url: "https://vfcarida.github.io/Enterprise-World-Model-Engine/"
@@ -34,7 +34,7 @@ preferred-citation:
       email: "vfcarida@gmail.com"
       affiliation: "Independent Researcher"
   title: "Enterprise World Model Engine: An Open Framework for Modeling, Simulating, and Evaluating Organizational Dynamics"
-  version: "1.5.0"
+  version: "1.6.0"
   year: 2026
   url: "https://github.com/vfcarida/Enterprise-World-Model-Engine"
   repository-code: "https://github.com/vfcarida/Enterprise-World-Model-Engine"

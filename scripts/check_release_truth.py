@@ -111,10 +111,17 @@ def check_version_coherence(tag: str | None = None) -> list[str]:
             f"Version mismatch: src/ewm_engine/__init__.py fallback ({init_fallback}) != pyproject.toml fallback_version ({fallback_version})"
         )
 
+    def _semver_tuple(v: str) -> tuple[int, int, int]:
+        parts = [int(x) for x in _base_semver(v).split(".")]
+        return (parts[0], parts[1], parts[2])
+
     allowed_bases = {fallback_version}
+    is_pre_tag_release_bump = False
     if ".dev" in runtime_version:
         allowed_bases.add(_next_patch_semver(fallback_version))
-    if runtime_base not in allowed_bases:
+        if tag is None and _semver_tuple(fallback_version) > _semver_tuple(runtime_base):
+            is_pre_tag_release_bump = True
+    if runtime_base not in allowed_bases and not is_pre_tag_release_bump:
         errors.append(
             f"Version mismatch: ewm_engine.__version__ base ({runtime_base} from {runtime_version}) not coherent with fallback_version ({fallback_version})"
         )
