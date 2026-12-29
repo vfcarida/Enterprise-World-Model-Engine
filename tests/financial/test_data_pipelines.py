@@ -22,6 +22,7 @@ from ewm_engine.financial.data import (
 
 def _write_sample_market1t_parquet(path: Path, date_dt: datetime) -> None:
     """Create a realistic Market-1T Parquet file with irregular sub-minute ticks."""
+    pytest.importorskip("pyarrow")
     rows = [
         {
             "timestamp": date_dt.replace(hour=9, minute=30, second=0),
