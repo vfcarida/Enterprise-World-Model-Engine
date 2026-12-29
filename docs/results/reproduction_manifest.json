@@ -1,20 +1,20 @@
 {
   "schema_version": "1.2.0",
   "title": "EWM Engine Universal Scientific Reproduction Manifest",
-  "timestamp_start": "2026-12-29T17:05:25.558600+00:00",
-  "timestamp_end": "2026-12-29T17:05:27.206719+00:00",
+  "timestamp_start": "2026-12-29T18:20:54.337022+00:00",
+  "timestamp_end": "2026-12-29T18:20:57.880803+00:00",
   "verification_checks_passed": true,
   "certification_status": "CERTIFIED_RELEASE",
   "certification_reason": "All verification checks passed on a clean working tree at an immutable Git commit.",
   "overall_status": "CERTIFIED_RELEASE",
   "provenance": {
     "git": {
-      "commit": "9812c2a8b7b398a63015151cfedc1e27928f1be0",
+      "commit": "ffabb62e60ce23291c73aaf725f6143743a725e1",
       "branch": "evol/v1.7.0-enterprise-and-rigor",
       "dirty": false,
       "dirty_files_count": 0,
       "modified_or_untracked": [],
-      "source_tree_sha256": "64e7a8b0d87e52c6fc8087df54b30d0852511a2a4154d2606b6cf02e3613b1ea",
+      "source_tree_sha256": "890cd2d2f39399af5b7de8068b9f79c7764fd76eb10e9e818c39293691f4c83c",
       "files_hashed_count": 324
     },
     "environment": {
@@ -25,19 +25,19 @@
       "processor": "Intel64 Family 6 Model 142 Stepping 10, GenuineIntel",
       "python_version": "3.12.10",
       "python_implementation": "CPython",
-      "numpy_version": "2.4.6",
+      "numpy_version": "2.5.3",
       "backend_versions": {
-        "ewm_engine": "1.5.1.dev88",
-        "numpy": "2.4.6",
+        "ewm_engine": "1.5.1.dev102",
+        "numpy": "2.5.3",
         "pydantic": "2.13.5",
         "pyyaml": "6.0.3",
-        "scipy": "1.15.3",
+        "scipy": "1.18.1",
         "jax": "not_installed",
         "torch": "not_installed",
         "cupy": "not_installed"
       },
-      "uv_lock_sha256": "bfac04d4f38af885499e57d68418bbb70b081da730dc4953eb8cf08df641553f",
-      "blas_config_summary": "{\"Compilers\": {\"c\": {\"name\": \"msvc\", \"linker\": \"link\", \"version\": \"19.44.35226\", \"commands\": \"cl\"}, \"cython\": {\"name\": \"cython\", \"linker\": \"cython\", \"version\": \"3.2.4\", \"commands\": \"cython\"}, \"c++\": {\"name\": \"msvc\", \"linker\": \"link\", \"version\": \"19.44.35226\", \"commands\": \"cl\"}}, \"Machine Information"
+      "uv_lock_sha256": "eed2e240d3d1c4e132a87561b27e904370f11ec3302d5869a809eef9aa8c2e2d",
+      "blas_config_summary": "{\"Compilers\": {\"c\": {\"name\": \"msvc\", \"linker\": \"link\", \"version\": \"19.44.35228\", \"commands\": \"cl\"}, \"cython\": {\"name\": \"cython\", \"linker\": \"cython\", \"version\": \"3.3.0\", \"commands\": \"cython\"}, \"c++\": {\"name\": \"msvc\", \"linker\": \"link\", \"version\": \"19.44.35228\", \"commands\": \"cl\"}}, \"Machine Information"
     },
     "reproducibility_protocol": {
       "rng_seeds": {
@@ -248,7 +248,7 @@
           "recovered_within_budget": true
         },
         "suite_fingerprint": "c4362a01ae4624ce912f81535e6acd73d54c01bb22dce0daa697ab7adbe0cbb1",
-        "artifact_sha256": "99397118f689c5643539bcd8405ad41d0b9d0047741aefdd14be0aec26beafb3",
+        "artifact_sha256": "928f14e7850603f69912ac3e9fb098e41bb89eb797c665b7061058bef20329b5",
         "status": "PASSED"
       },
       "fraud_cascade_flagship": {
@@ -264,7 +264,7 @@
         "cascade_ewm_decision_regret_usd": 0.0,
         "scenario_fingerprint": "abd41502e780d6479f759d408450c95daae0ee999a9b351c9d96cdb7b9c6bf7e",
         "output_fingerprint": "946c8c864449ebbfc2ebfe6a9c8c9f656414aa607d81417ee0e46e47703fb60f",
-        "artifact_sha256": "bc92f37de5d44bd2ed35c2eb1df6f099d24eb49ca24847b5f81d10a44fa2376c",
+        "artifact_sha256": "43546e6cc87f987c38450f3a6668125565714e6bdba9a034e685b20d52ddcd33",
         "status": "PASSED"
       },
       "comparative_evaluation_ladder": {
@@ -292,8 +292,8 @@
         "rung1_to_rung3_regret_reduction_usd": 0.0,
         "rung5_decision_regret_usd": 0.0,
         "report_fingerprint": "0553d5286516e8cc565a9aecde654c46ac0ca3c72f1adf53bbe46527b453428b",
-        "artifact_sha256": "acf19b0d2328bfd6371687edd84e3eca0fc80f9b44fc2ebec44522bd2ff105cc",
-        "pre_registration_sha256": "20b5fabfb82da41a626fc27977c8ff92c22537dc24d1980b5cb901367be77590",
+        "artifact_sha256": "41f502e25ad76b56c6cbac31ea98ce6077c60b464a81d40fed89009cbc165744",
+        "pre_registration_sha256": "2829dfa66c9207564eaa96382fd481df2be764637378eabc23e8274d87169edb",
         "status": "PASSED"
       },
       "validity_limits_evaluation": {
@@ -313,40 +313,40 @@
   },
   "canonical_artifacts": {
     "docs/results/artifacts/enterprise_benchmark_suite.json": {
-      "file_sha256": "99397118f689c5643539bcd8405ad41d0b9d0047741aefdd14be0aec26beafb3",
+      "file_sha256": "928f14e7850603f69912ac3e9fb098e41bb89eb797c665b7061058bef20329b5",
       "semantic_fingerprint": "c4362a01ae4624ce912f81535e6acd73d54c01bb22dce0daa697ab7adbe0cbb1"
     },
     "docs/results/artifacts/enterprise_benchmark_heatmap.svg": {
-      "file_sha256": "29390b53f960fc312aa18bf2988aeca6f2bc8fab66fabafed5e745b976fac37d",
+      "file_sha256": "9e670cd50d7f5f3f75584d78894b049778a7a40249b305d9e31b1ce6ed353e17",
       "semantic_fingerprint": "c4362a01ae4624ce912f81535e6acd73d54c01bb22dce0daa697ab7adbe0cbb1"
     },
     "docs/results/artifacts/enterprise_shift_recovery.svg": {
-      "file_sha256": "a5412085aa8a7cba590b7d747d87aec757b09a49bce3d1cd4a9fd3d9f37344a1",
+      "file_sha256": "2708f02ac4ebd3956a7f4c8f79d0fe749d34bff2b4222efe560a6e80fcd95929",
       "semantic_fingerprint": "c4362a01ae4624ce912f81535e6acd73d54c01bb22dce0daa697ab7adbe0cbb1"
     },
     "docs/results/artifacts/fraud_cascade_flagship.json": {
-      "file_sha256": "bc92f37de5d44bd2ed35c2eb1df6f099d24eb49ca24847b5f81d10a44fa2376c",
+      "file_sha256": "43546e6cc87f987c38450f3a6668125565714e6bdba9a034e685b20d52ddcd33",
       "semantic_fingerprint": "946c8c864449ebbfc2ebfe6a9c8c9f656414aa607d81417ee0e46e47703fb60f"
     },
     "docs/results/artifacts/comparative_evaluation_ladder.json": {
-      "file_sha256": "acf19b0d2328bfd6371687edd84e3eca0fc80f9b44fc2ebec44522bd2ff105cc",
+      "file_sha256": "41f502e25ad76b56c6cbac31ea98ce6077c60b464a81d40fed89009cbc165744",
       "semantic_fingerprint": "0553d5286516e8cc565a9aecde654c46ac0ca3c72f1adf53bbe46527b453428b"
     },
     "docs/results/artifacts/pre_registration_comparative_ladder.json": {
-      "file_sha256": "20b5fabfb82da41a626fc27977c8ff92c22537dc24d1980b5cb901367be77590",
+      "file_sha256": "2829dfa66c9207564eaa96382fd481df2be764637378eabc23e8274d87169edb",
       "semantic_fingerprint": "EWME-PREREG-20261023-LADDER"
     },
     "benchmarks/mutation_baseline.json": {
-      "file_sha256": "40fbcee3e176f95fed7f2c1ed730d93c4f8ccf40fafa5fe22cc4326bf2e682c9",
-      "semantic_fingerprint": "40fbcee3e176f95fed7f2c1ed730d93c4f8ccf40fafa5fe22cc4326bf2e682c9"
+      "file_sha256": "f41ac94f5ac8fd3dcb51ab9fdab5d95c4afaaff447078dbff0f4ba92d61b8dda",
+      "semantic_fingerprint": "f41ac94f5ac8fd3dcb51ab9fdab5d95c4afaaff447078dbff0f4ba92d61b8dda"
     }
   },
   "visual_artifacts": {
-    "ground_truth_overlay": "359ae92702bdc9c646fda3759f452a917e9afbc47605f7a2c0a3eac628e7ecdb",
-    "calibration_pit": "52e24b1fa60eaea42049489869409727498147b99d4d0573e9b045241d379188",
-    "multiseed_error_bars": "fb6405e7c437ea548d1c62731c6e2ce962253a54ce3c1f17a4a4a7e26a5c3d62",
-    "enterprise_benchmark_heatmap": "29390b53f960fc312aa18bf2988aeca6f2bc8fab66fabafed5e745b976fac37d",
-    "enterprise_shift_recovery": "a5412085aa8a7cba590b7d747d87aec757b09a49bce3d1cd4a9fd3d9f37344a1"
+    "ground_truth_overlay": "5361b304c33528aac65736c9af1d631375e11c32a87734b1db76d600b7a64409",
+    "calibration_pit": "f43bca58012bf2dbcb14f80eb02f1db2c782e5feaf6c4182c0849b449b5c101c",
+    "multiseed_error_bars": "bbcf5cbc8d5bf1900b6e1cf9cd7f8f5a27d89ddfedf343a1faece30679abe7b4",
+    "enterprise_benchmark_heatmap": "9e670cd50d7f5f3f75584d78894b049778a7a40249b305d9e31b1ce6ed353e17",
+    "enterprise_shift_recovery": "2708f02ac4ebd3956a7f4c8f79d0fe749d34bff2b4222efe560a6e80fcd95929"
   },
-  "reproduction_fingerprint": "0c3a0d7cb2a300fe68ecd571838496e8a4c1a3bf8924854323fbad8abce89d07"
+  "reproduction_fingerprint": "98a7e87009ae5687b0c0d852ea0900d265cd2153163ac291d02602b662bb675c"
 }
