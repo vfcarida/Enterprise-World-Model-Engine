@@ -40,6 +40,11 @@ from scripts.generate_hero_proof import simulate_seir_benchmark
 from scripts.reproduce_results import CARD_DISPATCH
 
 
+def _canonical_file_sha256(path: Path) -> str:
+    """Compute OS-independent SHA-256 over LF-normalized text/JSON/SVG artifact bytes."""
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
 def compute_source_tree_fingerprint(repo_root: Path = REPO_ROOT) -> dict[str, Any]:
     """Compute a deterministic SHA-256 fingerprint over the repository source tree."""
     hasher = hashlib.sha256()
@@ -61,7 +66,7 @@ def compute_source_tree_fingerprint(repo_root: Path = REPO_ROOT) -> dict[str, An
         rel = p.relative_to(repo_root.resolve()).as_posix()
         hasher.update(rel.encode("utf-8"))
         hasher.update(b"\x00")
-        hasher.update(p.read_bytes())
+        hasher.update(p.read_bytes().replace(b"\r\n", b"\n"))
         hasher.update(b"\x00")
         file_count += 1
 
@@ -180,11 +185,7 @@ def get_environment_info() -> dict[str, Any]:
     import ewm_engine
 
     uv_lock_path = REPO_ROOT / "uv.lock"
-    lock_hash = (
-        hashlib.sha256(uv_lock_path.read_bytes()).hexdigest()
-        if uv_lock_path.exists()
-        else "NOT_FOUND"
-    )
+    lock_hash = _canonical_file_sha256(uv_lock_path) if uv_lock_path.exists() else "NOT_FOUND"
 
     blas_info = "standard"
     try:
@@ -258,7 +259,7 @@ def sync_result_card_markdown_blocks(
             count=1,
         )
         if count == 1 and updated_text != md_text:
-            md_path.write_text(updated_text, encoding="utf-8")
+            md_path.write_text(updated_text, encoding="utf-8", newline="\n")
 
 
 def reproduce_adr_053_054_layer(
@@ -281,7 +282,7 @@ def reproduce_adr_053_054_layer(
     shift_svg_path = repo_root / "docs" / "results" / "artifacts" / "enterprise_shift_recovery.svg"
     if suite_path.exists():
         suite_bytes = suite_path.read_bytes()
-        suite_sha = hashlib.sha256(suite_bytes).hexdigest()
+        suite_sha = _canonical_file_sha256(suite_path)
         suite_data = json.loads(suite_bytes.decode("utf-8"))
         families = suite_data.get("families", [])
         suite_fp = str(suite_data.get("suite_fingerprint", ""))
@@ -333,13 +334,13 @@ def reproduce_adr_053_054_layer(
             "semantic_fingerprint": suite_fp,
         }
         if heatmap_path.exists():
-            hm_sha = hashlib.sha256(heatmap_path.read_bytes()).hexdigest()
+            hm_sha = _canonical_file_sha256(heatmap_path)
             canonical_artifacts["docs/results/artifacts/enterprise_benchmark_heatmap.svg"] = {
                 "file_sha256": hm_sha,
                 "semantic_fingerprint": suite_fp,
             }
         if shift_svg_path.exists():
-            sr_sha = hashlib.sha256(shift_svg_path.read_bytes()).hexdigest()
+            sr_sha = _canonical_file_sha256(shift_svg_path)
             canonical_artifacts["docs/results/artifacts/enterprise_shift_recovery.svg"] = {
                 "file_sha256": sr_sha,
                 "semantic_fingerprint": suite_fp,
@@ -352,7 +353,7 @@ def reproduce_adr_053_054_layer(
     flagship_path = repo_root / "docs" / "results" / "artifacts" / "fraud_cascade_flagship.json"
     if flagship_path.exists():
         flagship_bytes = flagship_path.read_bytes()
-        flagship_sha = hashlib.sha256(flagship_bytes).hexdigest()
+        flagship_sha = _canonical_file_sha256(flagship_path)
         flagship_data = json.loads(flagship_bytes.decode("utf-8"))
         repro_blk = flagship_data.get("reproducibility", {})
         scen_fp = str(repro_blk.get("scenario_fingerprint", ""))
@@ -408,10 +409,10 @@ def reproduce_adr_053_054_layer(
     )
     if comp_path.exists() and prereg_path.exists():
         comp_bytes = comp_path.read_bytes()
-        comp_sha = hashlib.sha256(comp_bytes).hexdigest()
+        comp_sha = _canonical_file_sha256(comp_path)
         comp_data = json.loads(comp_bytes.decode("utf-8"))
         prereg_bytes = prereg_path.read_bytes()
-        prereg_sha = hashlib.sha256(prereg_bytes).hexdigest()
+        prereg_sha = _canonical_file_sha256(prereg_path)
         prereg_data = json.loads(prereg_bytes.decode("utf-8"))
 
         comp_fp = str(comp_data.get("report_fingerprint", ""))
@@ -496,8 +497,7 @@ def reproduce_adr_053_054_layer(
     # 5. Mutation Baseline Artifact
     mut_path = repo_root / "benchmarks" / "mutation_baseline.json"
     if mut_path.exists():
-        mut_bytes = mut_path.read_bytes()
-        mut_sha = hashlib.sha256(mut_bytes).hexdigest()
+        mut_sha = _canonical_file_sha256(mut_path)
         canonical_artifacts["benchmarks/mutation_baseline.json"] = {
             "file_sha256": mut_sha,
             "semantic_fingerprint": mut_sha,
@@ -568,8 +568,8 @@ def generate_svg_artifacts(artifacts_dir: Path) -> dict[str, str]:
         f'  <text x="{w - 220}" y="{h - 21}" font-size="11" fill="#10b981">Physics-IQ: 1.0 (Conserved)</text>'
     )
     svg_lines.append("</svg>")
-    gt_path.write_text("\n".join(svg_lines), encoding="utf-8")
-    generated["ground_truth_overlay"] = hashlib.sha256(gt_path.read_bytes()).hexdigest()
+    gt_path.write_text("\n".join(svg_lines), encoding="utf-8", newline="\n")
+    generated["ground_truth_overlay"] = _canonical_file_sha256(gt_path)
 
     # 2. Calibration / Probability Integral Transform (PIT) Diagram
     pit_path = artifacts_dir / "calibration_pit.svg"
@@ -606,8 +606,8 @@ def generate_svg_artifacts(artifacts_dir: Path) -> dict[str, str]:
         f'  <text x="{w - 220}" y="{h - 21}" font-size="11" fill="#10b981">TARP Status: CERTIFIED</text>'
     )
     pit_lines.append("</svg>")
-    pit_path.write_text("\n".join(pit_lines), encoding="utf-8")
-    generated["calibration_pit"] = hashlib.sha256(pit_path.read_bytes()).hexdigest()
+    pit_path.write_text("\n".join(pit_lines), encoding="utf-8", newline="\n")
+    generated["calibration_pit"] = _canonical_file_sha256(pit_path)
 
     # 3. Multi-Seed Rollout Error Bars
     ms_path = artifacts_dir / "multiseed_error_bars.svg"
@@ -652,8 +652,8 @@ def generate_svg_artifacts(artifacts_dir: Path) -> dict[str, str]:
         f'  <text x="{w - 220}" y="{h - 21}" font-size="11" fill="#10b981">Determinism: BIT-EXACT</text>'
     )
     ms_lines.append("</svg>")
-    ms_path.write_text("\n".join(ms_lines), encoding="utf-8")
-    generated["multiseed_error_bars"] = hashlib.sha256(ms_path.read_bytes()).hexdigest()
+    ms_path.write_text("\n".join(ms_lines), encoding="utf-8", newline="\n")
+    generated["multiseed_error_bars"] = _canonical_file_sha256(ms_path)
 
     return generated
 
@@ -741,7 +741,7 @@ def reproduce_all() -> dict[str, Any]:
     ):
         extra_svg_path = artifacts_dir / extra_svg_name
         if extra_svg_path.exists():
-            svg_hashes[extra_svg_key] = hashlib.sha256(extra_svg_path.read_bytes()).hexdigest()
+            svg_hashes[extra_svg_key] = _canonical_file_sha256(extra_svg_path)
     print(f"  Verified {len(svg_hashes)} vector SVG artifacts in {artifacts_dir}")
 
     # 5. ADR-053 / ADR-054 Enterprise Suite, Flagship Cascade, Comparative Ladder & Validity Limits
@@ -852,12 +852,12 @@ def main() -> int:
 
     # Write manifest
     out_path = Path(args.manifest)
-    out_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    out_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8", newline="\n")
     print(f"\nManifest written to: {out_path.resolve()}")
 
     # Also sync to docs/results/
     docs_manifest = REPO_ROOT / "docs" / "results" / "reproduction_manifest.json"
-    docs_manifest.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    docs_manifest.write_text(json.dumps(manifest, indent=2), encoding="utf-8", newline="\n")
     print(f"Docs copy synced to:  {docs_manifest.resolve()}")
 
     if args.require_clean:

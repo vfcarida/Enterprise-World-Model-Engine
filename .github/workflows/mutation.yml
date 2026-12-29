@@ -38,23 +38,19 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.4.0
+      - name: Set up Python and uv
+        uses: ./.github/actions/setup-python-uv
         with:
           python-version: "3.12"
-          cache: "pip"
 
       - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[all]"
-          pip install mutmut>=3.0.0
+        run: uv sync --extra dev --extra finance --extra causal --extra swe --extra mcp
 
       - name: Run Changed-Lines Mutation Gate
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          python scripts/run_mutation_gate.py --changed-only --base-ref "origin/${BASE_REF}"
+          uv run python scripts/run_mutation_gate.py --changed-only --base-ref "origin/${BASE_REF}"
 
   nightly-campaign:
     name: Nightly Full Core Mutation Campaign
@@ -71,21 +67,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.4.0
+      - name: Set up Python and uv
+        uses: ./.github/actions/setup-python-uv
         with:
           python-version: "3.12"
-          cache: "pip"
 
       - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[all]"
-          pip install mutmut>=3.0.0
+        run: uv sync --extra dev --extra finance --extra causal --extra swe --extra mcp
 
       - name: Execute Full-Core Mutation Run
         run: |
-          python scripts/run_mutation_gate.py --full-core --output mutation_summary.json
+          uv run python scripts/run_mutation_gate.py --full-core --output mutation_summary.json
 
       - name: Upload Mutation Summary Artifact
         uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
