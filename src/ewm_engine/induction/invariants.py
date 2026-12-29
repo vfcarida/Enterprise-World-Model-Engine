@@ -197,7 +197,7 @@ def stress_test_candidate_invariant(
     deviations = np.abs(computed_quantities - constant_val)
     max_dev = float(np.max(deviations)) if len(deviations) > 0 else 0.0
 
-    violations = np.sum(deviations > tolerance)
+    violations: int = int(np.sum(deviations > tolerance))
     total_states = n_samples
 
     # 2. Monte Carlo perturbation trajectories (stress testing along the state manifold)

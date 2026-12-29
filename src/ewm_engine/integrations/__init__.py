@@ -8,7 +8,7 @@ from ewm_engine.integrations.ortools import (
     CPSATAllocationPlanner,
     ORToolsAllocationAdapter,
 )
-from ewm_engine.integrations.otel import OpenTelemetryHook
+from ewm_engine.integrations.otel import GenAIMcpTelemetryAdapter, OpenTelemetryHook
 from ewm_engine.integrations.protocols import (
     ActionPlanner,
     ConstraintSolver,
@@ -47,6 +47,7 @@ __all__ = [
     "ErrorCohort",
     "FairnessAuditAdapter",
     "FairnessAuditResult",
+    "GenAIMcpTelemetryAdapter",
     "GroupMetricSummary",
     "ORToolsAllocationAdapter",
     "OpenTelemetryHook",

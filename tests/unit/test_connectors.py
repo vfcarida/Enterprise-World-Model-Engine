@@ -32,12 +32,47 @@ def test_connector_auth_config_enforces_readonly_airgap() -> None:
         auth_mode=ConnectorAuthMode.OAUTH2_CLIENT_CREDENTIALS,
         client_id="sap_client",
         client_secret=SecretStr("secret-token"),
-        pii_salt="pilot-salt-01",
+        pii_salt="pilot-salt-01-prod-key",
     )
-    assert cfg.pseudonymize_id("ACCT-9981", prefix="acct") == cfg.pseudonymize_id(
-        "ACCT-9981", prefix="acct"
+    pseudo = cfg.pseudonymize_id("ACCT-9981", prefix="acct")
+    assert pseudo == cfg.pseudonymize_id("ACCT-9981", prefix="acct")
+    assert "ACCT-9981" not in pseudo
+    # 128-bit HMAC-SHA256 digest (32 lowercase hex chars after prefix_)
+    assert pseudo.startswith("acct_")
+    assert len(pseudo.removeprefix("acct_")) == 32
+    assert "pilot-salt-01-prod-key" not in repr(cfg)
+
+
+def test_connector_auth_config_rejects_default_or_short_pii_salt_outside_offline() -> None:
+    """Fail-closed PII guard: non-offline connectors reject default sentinel or <16-char salts."""
+    with pytest.raises(ValueError, match="pii_salt"):
+        ConnectorAuthConfig(
+            auth_mode=ConnectorAuthMode.BEARER_TOKEN,
+            bearer_token=SecretStr("sf-readonly-token"),
+        )
+
+    with pytest.raises(ValueError, match="pii_salt"):
+        ConnectorAuthConfig(
+            auth_mode=ConnectorAuthMode.OAUTH2_CLIENT_CREDENTIALS,
+            client_id="sap_client",
+            client_secret=SecretStr("secret-token"),
+            pii_salt="too-short-salt",
+        )
+
+    with pytest.raises(ValueError, match="pii_salt"):
+        ConnectorAuthConfig(
+            auth_mode=ConnectorAuthMode.BASIC_READONLY,
+            pii_salt=SecretStr("ewm-default-pilot-salt"),
+        )
+
+    # SecretStr salt is accepted and never leaks into repr
+    cfg_secret = ConnectorAuthConfig(
+        auth_mode=ConnectorAuthMode.BEARER_TOKEN,
+        bearer_token=SecretStr("sf-readonly-token"),
+        pii_salt=SecretStr("enterprise-hmac-salt-0123456789"),
     )
-    assert "ACCT-9981" not in cfg.pseudonymize_id("ACCT-9981", prefix="acct")
+    assert "enterprise-hmac-salt-0123456789" not in repr(cfg_secret)
+    assert len(cfg_secret.pseudonymize_id("USER-42", prefix="usr").removeprefix("usr_")) == 32
 
 
 def test_sap_connector_bitemporal_mapping_and_leakage_guard() -> None:
@@ -85,7 +120,7 @@ def test_salesforce_connector_queue_mapping_and_pseudonymization() -> None:
     cfg = ConnectorAuthConfig(
         auth_mode=ConnectorAuthMode.BEARER_TOKEN,
         bearer_token=SecretStr("sf-readonly-token"),
-        pii_salt="sf-salt",
+        pii_salt="sf-salt-readonly-prod-key",
     )
     connector = SalesforceConnector(auth_config=cfg)
     records = [

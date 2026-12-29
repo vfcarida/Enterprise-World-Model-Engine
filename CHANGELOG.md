@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- towncrier release notes start -->
 
+## [Unreleased]
+
+### Added
+- **Native Apache-2.0 OCEL 2.0 Interop (`ADR-055`)**: Pure-Python 24-constraint SQLite validator, native `OcelLogData` Pandas loader (`read_ocel2_sqlite`, `read_ocel2_json`), native JSONOCEL 2.0 + `jsonschema` Draft 2020-12 validation, and native XML-OCEL 2.0 export in `ewm_engine.core.ocel`, plus AST boundary enforcement in `tests/architecture/test_import_boundaries.py`.
+- **Dual-Track Open-Core Enterprise Seams (`ADR-056`)**: Zero-dependency `AuthProvider`, `RBACAuthorizer`, `AuditSink`, `Principal`, `SecurityAuditEvent`, `BoundedStateStore` (deterministic LRU with `(tenant_id, key)` isolation), and four minimal reference implementations (`AllowAllLocalAuthProvider`, `StaticBearerTokenAuthProvider`, `RoleBasedAuthorizer`, `InMemoryAuditSink`) in `ewm_engine.service.security`, wired optionally into `BuiltInSimulationApp`, `create_simulation_app` (with `/ready` probe), and `EwmMcpServer` (with `request_context()`).
+- **Privacy-First OpenTelemetry GenAI & MCP Semantic Conventions**: Added API-only `GenAIMcpTelemetryAdapter` in `ewm_engine.integrations.otel` emitting 2025–2026 `gen_ai.*` and `mcp.*` span/metric attributes with `capture_content=False` by default, wired via zero-OTel `telemetry_observer` callback in `EwmMcpServer`.
+- **Security Architecture & Agentic Threat Model**: Added `docs/explanation/threat-model.md` mapping OWASP ASVS 5.0 (L2), OWASP Top 10 for LLM Applications (2025), and OWASP Top 10 for Agentic Applications (2026 `ASI01`–`ASI10`) to verified controls and tests.
+- **Software Factory & Coverage Hardening**: Added `core-and-domain-tests` CI job covering E1–E10 & domain packs, added single-command `make verify` parity target, and added comprehensive unit tests pushing certified CPU branch coverage to 85.54% overall and >=90% across all four core areas (`core` 90.12%, `simulation` 93.02%, `constraints` 92.45%, `provenance` 91.39%).
+
+### Changed
+- Relocated `EngineCausalInterface` DoWhy-GCM implementation to `ewm_engine.causal.gcm_engine` with thread-safe `_scoped_legacy_rng_seed()` state restoration (preserving backward-compatible re-export in `ewm_engine.core.causal.gcm_engine`).
+- Converted `ewm_engine.financial` and `ewm_engine.aiops` to PEP 562 lazy loading so CPU-only environments import cleanly without `torch`.
+- Synchronized `pyproject.toml`, `uv.lock`, and `requirements.txt` (removing AGPL `pm4py` from `[finance]` and adding `dowhy` + `pandas` to `[causal]`).
+- Resolved service version strings dynamically from `ewm_engine.__version__` in REST and MCP servers.
+- Upgraded `README.md` with an honest competitive comparison matrix, a GitHub-native Mermaid C4 architecture diagram, corrected extras (`[or]`), and updated `docs/REFERENCES.md` with verified 2025–2026 citations (`REF-46`–`REF-50`).
+
+### Deprecated
+- None.
+
+### Removed
+- Removed all in-process `pm4py` (`AGPL-3.0-or-later`) imports from `ewm_engine.core.ocel` and removed `pm4py` from `[finance]` extras and `requirements.txt` (`ADR-047`, `ADR-055`).
+
+### Fixed
+- Resolved all 4 strict `mypy` errors across `src tests examples benchmarks` (536 source files, 0 issues).
+- Fixed broken `optional-extras-matrix` test paths in `.github/workflows/ci.yml` and exit-code-2 JSON reporting in `scripts/check_coverage.py`.
+- Eliminated all 160 `mkdocs build --strict` warnings (`exclude_docs: legacy/**` and canonical GitHub blob URLs across 16 docs files).
+- Guarded optional `hypothesis` and `pyarrow` test imports in `tests/conftest.py` and `tests/financial/test_data_pipelines.py`.
+
+### Security
+- Hardened `Dockerfile` with non-root `USER ewmuser`, pinned `pip install uv==0.5.21` (eliminating unpinned container tags), `COPY README.md LICENSE ./`, and `uv sync --locked --no-dev --extra all --extra dsl`.
+- Upgraded `ConnectorAuthConfig.pseudonymize_id()` to 128-bit HMAC-SHA256 (`[:32]`), coerced `pii_salt` to `SecretStr` to prevent log/repr leakage, and enforced fail-closed rejection of default or `<16`-character salts for non-offline connector modes.
+- Mitigated OWASP Agentic Top 10 `ASI03` (Identity & Privilege Abuse) and `ASI06` (Memory & Context Poisoning) via optional AuthN/RBAC/Audit seams and tenant-isolated `BoundedStateStore` LRU caps.
+
 ## [1.5.0] - 2026-10-07
 
 ### Added

@@ -21,7 +21,7 @@ def main() -> int:
             return 0
 
         import pandas as pd
-        import pm4py  # type: ignore[import-not-found]
+        import pm4py
 
         # Convert traces into an event log dataframe
         rows = []

@@ -90,7 +90,7 @@ Month:  M1   M2   M3   M4   M5   M6   M7   M8   M9   M10  M11  M12
 
 ### Phase 2: Model Development, Calibration & Holdout Verification (Months 3–6)
 - **Activities**:
-  - Extract $\ge 6$ months of historical data via [`ewm_engine.connectors`](../../src/ewm_engine/connectors/__init__.py) (`SAP`, `Salesforce`, `ServiceNow`, or Arrow/Parquet) into `BitemporalLedger`.
+  - Extract $\ge 6$ months of historical data via [`ewm_engine.connectors`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/src/ewm_engine/connectors/__init__.py) (`SAP`, `Salesforce`, `ServiceNow`, or Arrow/Parquet) into `BitemporalLedger`.
   - Verify zero look-ahead leakage (`LeakageCertificate(passed=True)`) across the calibration window $[0, T_{\text{cal}}]$ and temporal holdout window $(T_{\text{cal}}, T_{\text{eval}}]$.
   - Calibrate grey-box transition parameters (`ewm calibrate`) and split-conformal prediction intervals (`ConformalIntervalPredictor`).
   - Validate out-of-sample trajectory MAE, constraint preservation rate ($1.0000$), and TARP coverage error on the holdout split.

@@ -146,7 +146,7 @@ class NumPyBackend:
         self, x: Any, min_val: float | None = None, max_val: float | None = None
     ) -> np.ndarray:
         arr = np.asarray(x)
-        return np.clip(arr, a_min=min_val, a_max=max_val)
+        return np.asarray(np.clip(arr, a_min=min_val, a_max=max_val))
 
     def matmul(self, a: Any, b: Any) -> np.ndarray:
         return np.asarray(np.matmul(np.asarray(a), np.asarray(b)))

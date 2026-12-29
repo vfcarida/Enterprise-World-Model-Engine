@@ -6,7 +6,7 @@
 **License:** Apache-2.0
 
 > [!WARNING]
-> **Scope & Maturity Notice (`EWM-007` Audit):** `ewm_engine.graph` is an **Experimental** temporal GNN research module verified on synthetic in-memory graph topologies. For **Supported (`Stable 1.x`)** deterministic DAG dependency enforcement ($O(V+E)$ cycle detection, bounded graph capacity $\le 10{,}000$ nodes, and topological merge gating), use [`ewm_engine.domains.swe`](../../domains/swe/README.md) (`EWM-005`).
+> **Scope & Maturity Notice (`EWM-007` Audit):** `ewm_engine.graph` is an **Experimental** temporal GNN research module verified on synthetic in-memory graph topologies. For **Supported (`Stable 1.x`)** deterministic DAG dependency enforcement ($O(V+E)$ cycle detection, bounded graph capacity $\le 10{,}000$ nodes, and topological merge gating), use [`ewm_engine.domains.swe`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/domains/swe/README.md) (`EWM-005`).
 
 ---
 

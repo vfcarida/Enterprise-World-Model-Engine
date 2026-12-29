@@ -53,8 +53,8 @@ dependencies = [
 [project.optional-dependencies]
 finance = [
     "pydantic>=2.6.0",
-    "pm4py>=2.7.0",
     "pandas>=2.0.0",
+    "jsonschema>=4.20.0",
 ]
 se = [
     "networkx>=3.2",
@@ -168,6 +168,8 @@ uq = [
 causal = [
     "networkx>=3.2",
     "scipy>=1.11.0",
+    "dowhy>=0.12",
+    "pandas>=2.0.0",
 ]
 induction = [
     "pyarrow>=14.0.0",
@@ -474,6 +476,10 @@ module = [
     "jsonschema.*",
     "pm4py",
     "pm4py.*",
+    "mcp",
+    "mcp.*",
+    "starlette",
+    "starlette.*",
 ]
 ignore_missing_imports = true
 follow_imports = "skip"
@@ -529,13 +535,56 @@ dev = [
 ]
 
 [tool.mutmut]
-paths_to_mutate = "src/ewm_engine/core,src/ewm_engine/simulation,src/ewm_engine/constraints,src/ewm_engine/provenance,src/ewm_engine/durability,src/ewm_engine/verification"
-runner = "python -m pytest -q tests/unit"
-tests_dir = "tests/unit"
+source_paths = ["src"]
+only_mutate = [
+    "src/ewm_engine/core/*",
+    "src/ewm_engine/simulation/*",
+    "src/ewm_engine/constraints/*",
+    "src/ewm_engine/provenance/*",
+    "src/ewm_engine/durability/*",
+    "src/ewm_engine/verification/*",
+]
+pytest_add_cli_args_test_selection = [
+    "tests/unit/test_core.py",
+    "tests/unit/test_spec.py",
+    "tests/unit/test_constraints.py",
+    "tests/unit/test_provenance.py",
+    "tests/unit/test_core_simulation_provenance_coverage.py",
+    "tests/unit/test_durability_events.py",
+    "tests/unit/test_event_stores.py",
+    "tests/unit/test_result_store.py",
+    "tests/unit/test_oracle_graph_verifier.py",
+    "tests/unit/test_core_stl_monitor.py",
+    "tests/unit/test_scm.py",
+    "tests/unit/test_ocel_and_gcm_coverage.py",
+    "tests/unit/test_batched_scale.py",
+    "tests/unit/test_enterprise_seams.py",
+]
+also_copy = ["pytest.ini", "examples/", "schemas/", "conformance/"]
 
 [tool.coverage.run]
 source = ["src/ewm_engine"]
 branch = true
+# Omit [PLANNED v2.0+] optional GPU/PyTorch vertical prototypes, out-of-process
+# AGPL/GPL subprocess workers, and uninstalled optional-extra plugin adapters
+# (tested in dedicated optional-extras jobs) from CPU-core coverage gates.
+omit = [
+    "src/ewm_engine/_version.py",
+    "src/ewm_engine/__main__.py",
+    "src/ewm_engine/aiops/*",
+    "src/ewm_engine/financial/*",
+    "src/ewm_engine/graph/*",
+    "src/ewm_engine/routing/*",
+    "src/ewm_engine/induction/pm4py_worker.py",
+    "src/ewm_engine/induction/tigramite_worker.py",
+    "src/ewm_engine/experimental/dynamics_torch.py",
+    "src/ewm_engine/experimental/graph_dynamics.py",
+    "src/ewm_engine/integrations/ortools.py",
+    "src/ewm_engine/verification/rtamt_adapter.py",
+    "src/ewm_engine/verification/stubs.py",
+    "src/ewm_engine/trackers/adapters.py",
+    "src/ewm_engine/serialization/lsp_server.py",
+]
 
 [tool.coverage.report]
 show_missing = true

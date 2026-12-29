@@ -8,7 +8,8 @@ LABEL org.opencontainers.image.title="Enterprise World Model Engine" \
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PIP_NO_CACHE_DIR=1
+    PIP_NO_CACHE_DIR=1 \
+    UV_LINK_MODE=copy
 
 WORKDIR /app
 
@@ -18,18 +19,28 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     && rm -rf /var/lib/apt/lists/*
 
-# Install uv for deterministic dependency resolution
-COPY --from=ghcr.io/astral-sh/uv:0.5.21 /uv /bin/uv
+# Install pinned uv CLI via pip (no unpinned secondary container image tags)
+RUN pip install --no-cache-dir uv==0.5.21
 
-# Copy project files
-COPY pyproject.toml uv.lock ./
+# Copy project metadata and source required for locked Hatch/uv build
+COPY pyproject.toml uv.lock Makefile ./
+COPY README.md LICENSE ./
 COPY src ./src
 COPY scripts ./scripts
 COPY conformance ./conformance
-COPY Makefile ./
 
-# Install dependencies using pinned pyproject and uv
-RUN uv pip install --system -e ".[all,dsl]"
+# Create deterministic reproduction output directory and install locked dependencies
+RUN mkdir -p /app/docs/results \
+    && uv sync --locked --no-dev --extra all --extra dsl
+
+ENV PATH="/app/.venv/bin:$PATH"
+
+# Create non-root execution user and transfer ownership of /app
+RUN groupadd --system ewmuser \
+    && useradd --system --gid ewmuser --home-dir /app --shell /usr/sbin/nologin ewmuser \
+    && chown -R ewmuser:ewmuser /app
+
+USER ewmuser
 
 # Default execution runs full scientific reproduction
 CMD ["python", "scripts/reproduce.py", "--manifest", "/app/reproduction_manifest.json"]

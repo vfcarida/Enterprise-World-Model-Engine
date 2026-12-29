@@ -12,6 +12,7 @@ Adheres strictly to the OpenTelemetry Library Guidelines:
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from ewm_engine.hooks.protocol import (
@@ -343,3 +344,157 @@ class OpenTelemetryHook:
         self._soft_violations_counter.add(event.run_metrics.soft_violation_count, scenario_attrs)
         self._transitions_counter.add(event.run_metrics.dynamics_transition_count, scenario_attrs)
         self._trace_edges_counter.add(event.run_metrics.trace_edge_count, scenario_attrs)
+
+
+class GenAIMcpTelemetryAdapter:
+    """Privacy-first OpenTelemetry GenAI & MCP Semantic Conventions adapter (API-only).
+
+    Emits vendor-neutral spans and metrics aligned with the 2025-2026 OpenTelemetry
+    GenAI (`gen_ai.*`) and Model Context Protocol (`mcp.*`) semantic conventions.
+
+    Privacy invariant:
+        `capture_content` defaults to `False`. Raw prompts, tool arguments, and
+        completions are never attached to span attributes unless explicitly opted in.
+    """
+
+    def __init__(
+        self,
+        tracer_provider: Any | None = None,
+        meter_provider: Any | None = None,
+        tracer_name: str = "ewm-engine.genai-mcp",
+        meter_name: str = "ewm-engine.genai-mcp",
+        *,
+        capture_content: bool = False,
+    ) -> None:
+        if not _HAS_OTEL:
+            raise ImportError(
+                "OpenTelemetry API is required to use GenAIMcpTelemetryAdapter. "
+                "Install it via 'pip install ewm-engine[otel]' or 'pip install opentelemetry-api>=1.25.0'."
+            )
+
+        self.capture_content = capture_content
+        self._tracer: Tracer = trace.get_tracer(tracer_name, tracer_provider=tracer_provider)
+        self._meter: Meter = metrics.get_meter(meter_name, meter_provider=meter_provider)
+        self._mcp_invocations_counter: Counter = self._meter.create_counter(
+            name="mcp.server.operation.count",
+            unit="{invocation}",
+            description="Total MCP tool invocations observed by EWM Engine",
+        )
+        self._genai_tokens_counter: Counter = self._meter.create_counter(
+            name="gen_ai.client.token.usage",
+            unit="{token}",
+            description="Total GenAI input/output tokens recorded by EWM Engine",
+        )
+
+    def record_mcp_invocation(
+        self,
+        *,
+        method_name: str,
+        server_name: str = "ewm-engine",
+        resource_uri: str | None = None,
+        tenant_id: str = "default",
+        fingerprint: str | None = None,
+        duration_ms: float | None = None,
+        status: str = "ok",
+        error_message: str | None = None,
+        tool_arguments: str | None = None,
+        tool_result: str | None = None,
+    ) -> None:
+        """Record a single MCP tool invocation span using OTel MCP semantic conventions."""
+        attrs: dict[str, Any] = {
+            "mcp.method.name": method_name,
+            "mcp.server.name": server_name,
+            "ewm.tenant_id": tenant_id,
+        }
+        if resource_uri:
+            attrs["mcp.resource.uri"] = resource_uri
+        if fingerprint:
+            attrs["ewm.fingerprint"] = fingerprint
+        if duration_ms is not None:
+            attrs["ewm.duration_ms"] = float(duration_ms)
+        if self.capture_content:
+            if tool_arguments is not None:
+                attrs["mcp.tool.arguments"] = tool_arguments
+            if tool_result is not None:
+                attrs["mcp.tool.result"] = tool_result
+
+        span = self._tracer.start_span(name=f"mcp.tool:{method_name}", attributes=attrs)
+        if status.lower() in ("error", "failed") or error_message:
+            span.set_status(StatusCode.ERROR, error_message or "MCP invocation failed")
+        else:
+            span.set_status(StatusCode.OK)
+        span.end()
+
+        self._mcp_invocations_counter.add(
+            1,
+            {"mcp.method.name": method_name, "mcp.server.name": server_name, "status": status},
+        )
+
+    def record_genai_invocation(
+        self,
+        *,
+        operation_name: str,
+        model: str,
+        input_tokens: int = 0,
+        output_tokens: int = 0,
+        rule_ids: Sequence[str] = (),
+        prompt_version: str | None = None,
+        duration_ms: float | None = None,
+        error_message: str | None = None,
+        prompt_text: str | None = None,
+        completion_text: str | None = None,
+    ) -> None:
+        """Record a single GenAI / CDA reasoning span using OTel GenAI semantic conventions."""
+        attrs: dict[str, Any] = {
+            "gen_ai.operation.name": operation_name,
+            "gen_ai.request.model": model,
+            "gen_ai.usage.input_tokens": int(input_tokens),
+            "gen_ai.usage.output_tokens": int(output_tokens),
+        }
+        if rule_ids:
+            attrs["ewm.rule_ids"] = tuple(str(r) for r in rule_ids)
+        if prompt_version:
+            attrs["ewm.prompt_version"] = prompt_version
+        if duration_ms is not None:
+            attrs["ewm.duration_ms"] = float(duration_ms)
+        if self.capture_content:
+            if prompt_text is not None:
+                attrs["gen_ai.input.messages"] = prompt_text
+            if completion_text is not None:
+                attrs["gen_ai.output.messages"] = completion_text
+
+        span = self._tracer.start_span(name=f"gen_ai.{operation_name}", attributes=attrs)
+        if error_message:
+            span.set_status(StatusCode.ERROR, error_message)
+        else:
+            span.set_status(StatusCode.OK)
+        span.end()
+
+        metric_base = {"gen_ai.operation.name": operation_name, "gen_ai.request.model": model}
+        if input_tokens > 0:
+            self._genai_tokens_counter.add(
+                int(input_tokens), {**metric_base, "gen_ai.token.type": "input"}
+            )
+        if output_tokens > 0:
+            self._genai_tokens_counter.add(
+                int(output_tokens), {**metric_base, "gen_ai.token.type": "output"}
+            )
+
+    def on_mcp_event(self, event: Mapping[str, Any]) -> None:
+        """Zero-coupling callback adapter compatible with `EwmMcpServer(telemetry_observer=...)`."""
+        self.record_mcp_invocation(
+            method_name=str(event.get("method_name", "unknown")),
+            server_name=str(event.get("server_name", "ewm-engine")),
+            resource_uri=str(event["resource_uri"]) if event.get("resource_uri") else None,
+            tenant_id=str(event.get("tenant_id", "default")),
+            fingerprint=str(event["fingerprint"]) if event.get("fingerprint") else None,
+            duration_ms=float(event["duration_ms"])
+            if event.get("duration_ms") is not None
+            else None,
+            status=str(event.get("status", "ok")),
+            error_message=str(event["error"]) if event.get("error") else None,
+            tool_arguments=str(event["tool_arguments"])
+            if event.get("tool_arguments") is not None
+            else None,
+            tool_result=str(event["tool_result"]) if event.get("tool_result") is not None else None,
+        )

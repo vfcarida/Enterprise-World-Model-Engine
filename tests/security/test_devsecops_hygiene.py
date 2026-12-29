@@ -78,11 +78,25 @@ def test_no_prompt_scaffolding_or_ai_coauthor_trailers_in_git() -> None:
 
 @pytest.mark.security
 def test_dockerfile_pinned_digest_and_opa_policy_present() -> None:
-    """Verify Dockerfile uses a pinned @sha256 digest and OPA Gatekeeper Rego policy exists."""
+    """Verify Dockerfile enforces digest pinning, non-root USER, locked sync, and OPA policy."""
     dockerfile = REPO_ROOT / "Dockerfile"
     assert dockerfile.exists()
     dockerfile_text = dockerfile.read_text(encoding="utf-8")
     assert "@sha256:" in dockerfile_text
+
+    # Every FROM and COPY --from=<image> reference must be digest-pinned (no unpinned tags)
+    for raw_line in dockerfile_text.splitlines():
+        line = raw_line.strip()
+        if line.upper().startswith("FROM "):
+            assert "@sha256:" in line, f"Unpinned base image in Dockerfile: {line}"
+        if "--from=" in line:
+            assert "@sha256:" in line, f"Unpinned COPY --from image in Dockerfile: {line}"
+
+    # Non-root container execution and deterministic locked dependency sync
+    assert "USER ewmuser" in dockerfile_text
+    assert "USER root" not in dockerfile_text
+    assert "COPY README.md LICENSE" in dockerfile_text
+    assert "uv sync --locked" in dockerfile_text
 
     opa_policy = REPO_ROOT / "opa_policies" / "remediation_policy.rego"
     assert opa_policy.exists()

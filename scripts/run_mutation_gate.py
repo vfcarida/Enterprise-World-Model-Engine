@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable
@@ -599,6 +600,26 @@ def check_platform_support() -> bool:
     return sys.platform != "win32"
 
 
+def _mutmut_command_prefix() -> list[str]:
+    """Resolve the mutmut executable directly to avoid `python -m mutmut` fork warnings."""
+    mutmut_bin = shutil.which("mutmut")
+    if mutmut_bin:
+        return [mutmut_bin]
+    return [sys.executable, "-m", "mutmut"]
+
+
+def _file_to_mutmut_pattern(rel_path: str) -> str:
+    """Convert a src/.../*.py relative path into a mutmut 3.x mutant glob pattern."""
+    normalized = rel_path.replace("\\", "/").removeprefix("src/")
+    if normalized.endswith("/__init__.py"):
+        module_path = normalized[: -len("/__init__.py")].replace("/", ".")
+    elif normalized.endswith(".py"):
+        module_path = normalized[: -len(".py")].replace("/", ".")
+    else:
+        module_path = normalized.replace("/", ".")
+    return f"{module_path}.*"
+
+
 def run_mutation_nightly(output_path: Path) -> int:
     """Execute nightly mutation run over core modules and save summary."""
     print("=== EWM Engine Mutation Campaign: Full Core Modules ===")
@@ -606,21 +627,14 @@ def run_mutation_nightly(output_path: Path) -> int:
     report = evaluate_selective_mutation_suite()
 
     if check_platform_support():
-        paths_arg = ",".join(CORE_MODULES)
-        cmd = [
-            sys.executable,
-            "-m",
-            "mutmut",
-            "run",
-            f"--paths-to-mutate={paths_arg}",
-        ]
+        cmd = [*_mutmut_command_prefix(), "run"]
         try:
             subprocess.run(cmd, cwd=REPO_ROOT, check=False)
         except FileNotFoundError:
             pass
 
     report["timestamp"] = os.environ.get("GITHUB_SHA", "local")
-    output_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    output_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(f"[+] Mutation report written to {output_path}")
     return selective_rc
 
@@ -641,14 +655,9 @@ def run_mutation_pr_gate(base_ref: str, min_score: float) -> int:
         print("[+] Selective AST/operator mutation baseline passed on Windows.")
         return 0
 
-    paths_arg = ",".join(changed_files)
-    cmd = [
-        sys.executable,
-        "-m",
-        "mutmut",
-        "run",
-        f"--paths-to-mutate={paths_arg}",
-    ]
+    patterns = [_file_to_mutmut_pattern(path) for path in changed_files]
+    cmd = [*_mutmut_command_prefix(), "run", *patterns]
+    print(f"[*] Running mutmut 3.x on changed core patterns: {patterns}")
     res = subprocess.run(cmd, cwd=REPO_ROOT, check=False)
     return res.returncode
 

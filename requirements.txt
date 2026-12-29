@@ -13,7 +13,6 @@ typing-inspection==0.4.4
 # Graph, Causal Inference, Schema, Interop & Observability Dependencies
 dowhy==0.14
 networkx==3.7
-pm4py==2.7.23.12
 pandas==3.1.1
 scipy==1.15.3
 scikit-learn==1.9.1

@@ -1,8 +1,8 @@
 # Software Engineering Progressive-Delivery & Shared-Pool Contention Tutorial
 
 **Module**: `ewm_engine.experimental.swe_ecosystem` (`EXPERIMENTAL`)  
-**Executable Script**: [`examples/swe/ci_deployment_cascade.py`](../../examples/swe/ci_deployment_cascade.py)  
-**Test Suite**: [`examples/swe/test_swe_application.py`](../../examples/swe/test_swe_application.py), [`tests/unit/test_swe_application.py`](../../tests/unit/test_swe_application.py)  
+**Executable Script**: [`examples/swe/ci_deployment_cascade.py`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/examples/swe/ci_deployment_cascade.py)  
+**Test Suite**: [`examples/swe/test_swe_application.py`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/examples/swe/test_swe_application.py), [`tests/unit/test_swe_application.py`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/tests/unit/test_swe_application.py)  
 
 ---
 

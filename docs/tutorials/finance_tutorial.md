@@ -1,7 +1,7 @@
 # Corporate Treasury & Liquidity Cascade Tutorial
 
-**Executable Module**: [`examples/finance/treasury_liquidity_cascade.py`](../../examples/finance/treasury_liquidity_cascade.py)  
-**Test Suite**: [`examples/finance/test_finance_application.py`](../../examples/finance/test_finance_application.py), [`tests/unit/test_finance_application.py`](../../tests/unit/test_finance_application.py)  
+**Executable Module**: [`examples/finance/treasury_liquidity_cascade.py`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/examples/finance/treasury_liquidity_cascade.py)  
+**Test Suite**: [`examples/finance/test_finance_application.py`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/examples/finance/test_finance_application.py), [`tests/unit/test_finance_application.py`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/tests/unit/test_finance_application.py)  
 
 ---
 

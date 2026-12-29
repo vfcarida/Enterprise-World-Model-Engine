@@ -391,7 +391,7 @@ def test_cycle_2_adversarial_and_failure_oriented_fault_injection() -> None:
 
     cda_broken = RetrieveAndReasonEngine(
         datastore=ds,
-        reasoning_client=lambda _prompt: "NOT_VALID_JSON{{{",  # type: ignore[arg-type]
+        reasoning_client=lambda _prompt: "NOT_VALID_JSON{{{",
     )
     safe_diff = cda_broken.predict_diff(
         base_state, Action(id="a1", type="test_act", actor_id="sys")

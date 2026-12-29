@@ -1,8 +1,8 @@
 # Step-by-Step Tutorial: Simulating a Microservice Incident Cascade (E7 SE Domain Pack)
 
 **Domain Package**: `ewm_engine.domains.software_engineering` (`ewm_engine.domains.swe`)  
-**Verification Suite**: [`tests/test_swe_dynamic_rca.py`](../../tests/test_swe_dynamic_rca.py)  
-**Historical Legacy Tutorial**: [`docs/legacy/swe_tutorial_legacy.md`](../legacy/swe_tutorial_legacy.md)
+**Verification Suite**: [`tests/test_swe_dynamic_rca.py`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/tests/test_swe_dynamic_rca.py)  
+**Historical Legacy Tutorial**: [`docs/legacy/swe_tutorial_legacy.md`](https://github.com/vfcarida/Enterprise-World-Model-Engine/blob/main/docs/legacy/swe_tutorial_legacy.md)
 
 ---
 
