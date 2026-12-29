@@ -1,21 +1,21 @@
 {
   "schema_version": "1.2.0",
   "title": "EWM Engine Universal Scientific Reproduction Manifest",
-  "timestamp_start": "2026-10-31T00:42:16.102585+00:00",
-  "timestamp_end": "2026-10-31T00:42:18.855945+00:00",
+  "timestamp_start": "2026-12-29T15:39:07.167157+00:00",
+  "timestamp_end": "2026-12-29T15:39:10.581672+00:00",
   "verification_checks_passed": true,
   "certification_status": "CERTIFIED_RELEASE",
   "certification_reason": "All verification checks passed on a clean working tree at an immutable Git commit.",
   "overall_status": "CERTIFIED_RELEASE",
   "provenance": {
     "git": {
-      "commit": "4cb6a68ded235719c0d2735b267eee8b4bb46a71",
-      "branch": "main",
+      "commit": "04416f3afb603fbca4dc2a13a3e1ed9aa58df5c3",
+      "branch": "evol/pdlc-20261229",
       "dirty": false,
       "dirty_files_count": 0,
       "modified_or_untracked": [],
-      "source_tree_sha256": "b6797d5dbae961cdc57089b6f56a186dd21ce14f3f46d9f12542309a89af4928",
-      "files_hashed_count": 309
+      "source_tree_sha256": "eea5a1b6ae351829345e45803595bc7dea9785026a94abf2d8da35150aed53c6",
+      "files_hashed_count": 322
     },
     "environment": {
       "platform": "Windows-11-10.0.26300-SP0",
@@ -25,19 +25,19 @@
       "processor": "Intel64 Family 6 Model 142 Stepping 10, GenuineIntel",
       "python_version": "3.12.10",
       "python_implementation": "CPython",
-      "numpy_version": "2.5.2",
+      "numpy_version": "2.4.6",
       "backend_versions": {
-        "ewm_engine": "1.5.1.dev81",
-        "numpy": "2.5.2",
-        "pydantic": "2.13.4",
+        "ewm_engine": "1.5.1.dev88",
+        "numpy": "2.4.6",
+        "pydantic": "2.13.5",
         "pyyaml": "6.0.3",
-        "scipy": "1.18.0",
+        "scipy": "1.15.3",
         "jax": "not_installed",
-        "torch": "2.13.0",
+        "torch": "not_installed",
         "cupy": "not_installed"
       },
-      "uv_lock_sha256": "7ace4c338b0742d969c32550d357b94be35a31c7fff951a2d7e2fa1ecce6201b",
-      "blas_config_summary": "{\"Compilers\": {\"c\": {\"name\": \"msvc\", \"linker\": \"link\", \"version\": \"19.44.35228\", \"commands\": \"cl\"}, \"cython\": {\"name\": \"cython\", \"linker\": \"cython\", \"version\": \"3.2.9\", \"commands\": \"cython\"}, \"c++\": {\"name\": \"msvc\", \"linker\": \"link\", \"version\": \"19.44.35228\", \"commands\": \"cl\"}}, \"Machine Information"
+      "uv_lock_sha256": "bfac04d4f38af885499e57d68418bbb70b081da730dc4953eb8cf08df641553f",
+      "blas_config_summary": "{\"Compilers\": {\"c\": {\"name\": \"msvc\", \"linker\": \"link\", \"version\": \"19.44.35226\", \"commands\": \"cl\"}, \"cython\": {\"name\": \"cython\", \"linker\": \"cython\", \"version\": \"3.2.4\", \"commands\": \"cython\"}, \"c++\": {\"name\": \"msvc\", \"linker\": \"link\", \"version\": \"19.44.35226\", \"commands\": \"cl\"}}, \"Machine Information"
     },
     "reproducibility_protocol": {
       "rng_seeds": {
@@ -348,5 +348,5 @@
     "enterprise_benchmark_heatmap": "29390b53f960fc312aa18bf2988aeca6f2bc8fab66fabafed5e745b976fac37d",
     "enterprise_shift_recovery": "a5412085aa8a7cba590b7d747d87aec757b09a49bce3d1cd4a9fd3d9f37344a1"
   },
-  "reproduction_fingerprint": "770833d720907c4c25289ad5c78206487de1a687b7fc95e29a4986e73d1c4deb"
+  "reproduction_fingerprint": "a92623381ee73c4438f2b5dc2cafe1527c623f52af2f3b951bf8514e83c11577"
 }
