@@ -213,7 +213,7 @@ jobs:
           uv export --frozen --no-emit-project --extra dev --extra all -o /tmp/requirements-audit.txt
           # CVE-2026-137940 (pillow 13.0.0 PIL.ImageMath SIGFPE) has no upstream fix yet;
           # EWM Engine does not use PIL.ImageMath (pillow is transitive via optional matplotlib).
-          uvx pip-audit -r /tmp/requirements-audit.txt --no-deps --disable-pip --strict --desc --ignore-vuln CVE-2026-137940
+          uvx pip-audit --strict -r /tmp/requirements-audit.txt --no-deps --disable-pip --desc --ignore-vuln CVE-2026-137940
 
   pyrefly-canary:
     name: Type Speed-Canary (Pyrefly Advisory)
