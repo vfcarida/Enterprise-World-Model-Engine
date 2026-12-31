@@ -147,6 +147,7 @@ nav:
       - "Flagship: Fraud → Declines → Call-Center Cascade": tutorials/fraud-call-center-cascade.md
       - "ADR-053 Deployment-Shift Walkthrough": tutorials/deployment_shift_walkthrough.md
       - "Enterprise Data Connectors Tutorial": tutorials/connectors.md
+      - "OCEL 2.0 Procure-to-Pay Case Study": tutorials/ocel2-p2p-case-study.md
       - "Corporate Treasury & Liquidity Tutorial": tutorials/finance_tutorial.md
       - "SWE Progressive-Delivery Tutorial": tutorials/swe_tutorial.md
       - "Flagship: CivicFlow Disaster Response": examples/civicflow.md
@@ -291,6 +292,7 @@ nav:
           - "ADR-054: Enterprise World-Model Evaluation Suite": adr/ADR-054-enterprise-world-model-evaluation-benchmark-suite.md
           - "ADR-055: Native OCEL 2.0 & AGPL Quarantine": adr/ADR-055-native-ocel2-and-agpl-quarantine.md
           - "ADR-056: Dual-Track Open-Core Enterprise Seams": adr/ADR-056-dual-track-open-core-enterprise-seams.md
+          - "ADR-057: Vertical Graduation & Prototype Policy": adr/ADR-057-vertical-graduation-and-prototype-extraction-policy.md
 
   - Community & Governance:
       - "Community Health & Triage": community-health.md

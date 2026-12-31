@@ -1,21 +1,21 @@
 {
   "schema_version": "1.2.0",
   "title": "EWM Engine Universal Scientific Reproduction Manifest",
-  "timestamp_start": "2026-12-29T17:51:50.992977+00:00",
-  "timestamp_end": "2026-12-29T17:51:53.813859+00:00",
+  "timestamp_start": "2026-12-29T18:20:54.337022+00:00",
+  "timestamp_end": "2026-12-29T18:20:57.880803+00:00",
   "verification_checks_passed": true,
   "certification_status": "CERTIFIED_RELEASE",
   "certification_reason": "All verification checks passed on a clean working tree at an immutable Git commit.",
   "overall_status": "CERTIFIED_RELEASE",
   "provenance": {
     "git": {
-      "commit": "dc2f74b8106c76ec5696ddaaa9dfe696b38fba73",
-      "branch": "evol/pdlc-20261229",
+      "commit": "ffabb62e60ce23291c73aaf725f6143743a725e1",
+      "branch": "evol/v1.7.0-enterprise-and-rigor",
       "dirty": false,
       "dirty_files_count": 0,
       "modified_or_untracked": [],
-      "source_tree_sha256": "d39ee54d4735067edde410c1afdecb0e8789f4f7a74e310e8c236186d0f86417",
-      "files_hashed_count": 322
+      "source_tree_sha256": "890cd2d2f39399af5b7de8068b9f79c7764fd76eb10e9e818c39293691f4c83c",
+      "files_hashed_count": 324
     },
     "environment": {
       "platform": "Windows-11-10.0.26300-SP0",
@@ -27,7 +27,7 @@
       "python_implementation": "CPython",
       "numpy_version": "2.5.3",
       "backend_versions": {
-        "ewm_engine": "1.5.1.dev97",
+        "ewm_engine": "1.5.1.dev102",
         "numpy": "2.5.3",
         "pydantic": "2.13.5",
         "pyyaml": "6.0.3",
@@ -337,8 +337,8 @@
       "semantic_fingerprint": "EWME-PREREG-20261023-LADDER"
     },
     "benchmarks/mutation_baseline.json": {
-      "file_sha256": "5cdb18d79c60abe476cc2b442bd60be2662f8fadf786dd80858efaa806206e37",
-      "semantic_fingerprint": "5cdb18d79c60abe476cc2b442bd60be2662f8fadf786dd80858efaa806206e37"
+      "file_sha256": "f41ac94f5ac8fd3dcb51ab9fdab5d95c4afaaff447078dbff0f4ba92d61b8dda",
+      "semantic_fingerprint": "f41ac94f5ac8fd3dcb51ab9fdab5d95c4afaaff447078dbff0f4ba92d61b8dda"
     }
   },
   "visual_artifacts": {
@@ -348,5 +348,5 @@
     "enterprise_benchmark_heatmap": "9e670cd50d7f5f3f75584d78894b049778a7a40249b305d9e31b1ce6ed353e17",
     "enterprise_shift_recovery": "2708f02ac4ebd3956a7f4c8f79d0fe749d34bff2b4222efe560a6e80fcd95929"
   },
-  "reproduction_fingerprint": "6fb348c10ddd285444112f50a9cf1cc4530370a3caccd914a4980f83e6e8a642"
+  "reproduction_fingerprint": "98a7e87009ae5687b0c0d852ea0900d265cd2153163ac291d02602b662bb675c"
 }

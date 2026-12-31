@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Enterprise AuthN, Audit & Observability Adapters (`v1.7.0`)**: Added `JwtAuthProvider`, `OidcJwksAuthProvider`, `JsonlAuditSink`, `WebhookAuditSink`, and Prometheus `/metrics` endpoint support across `ewm_engine.service.security` and `ewm_engine.service.fastapi_app`.
+- **Expanded Selective Mutation Ratchet (9 Families, 18/18 = 100%)**: Added `ocel_interop`, `enterprise_security`, and `causal_gcm_isolation` deterministic mutation families to `scripts/run_mutation_gate.py` and `benchmarks/mutation_baseline.json`.
+- **SWE Dynamic RCA Graduation (`ADR-057`)**: Graduated `DynamicRCASimulator` to the stable `ewm_engine.domains.software_engineering` surface with dedicated verification coverage and architecture boundary tests.
+
 ## [1.6.0] - 2026-12-29
 
 ### Added

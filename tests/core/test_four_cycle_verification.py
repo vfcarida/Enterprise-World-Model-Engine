@@ -700,12 +700,15 @@ def test_cycle_3_scientific_and_independent_oracle() -> None:
 
 def test_cycle_4_clean_environment_quickstart_and_hygiene_sweep(tmp_path: Path) -> None:
     """Cycle 4: Export repo, instantiate fresh venv, pip install -e ., run README quickstarts, and sweep hygiene."""
+    # 1. Verify installed package metadata and pure-Python SWE DAG fallback (C4-01)
+    import re
     import shutil
     import venv
 
-    # 1. Verify installed package metadata and pure-Python SWE DAG fallback (C4-01)
     dist_version = importlib.metadata.version("ewm-engine")
-    assert dist_version.startswith(("1.0.", "1.5."))
+    assert re.match(r"^\d+\.\d+\.\d+", dist_version)
+    major, minor = (int(p) for p in dist_version.split(".")[:2])
+    assert (major, minor) >= (1, 6)
 
     fallback_dag = _FallbackDiGraph()
     fallback_dag.add_node("a.py", revision=2)

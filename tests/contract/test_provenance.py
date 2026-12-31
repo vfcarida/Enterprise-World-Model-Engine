@@ -300,7 +300,9 @@ def test_state_fingerprint_determinism_across_constructions() -> None:
 
 @pytest.mark.contract
 def test_reproduction_certification_semantics_and_version_truth() -> None:
-    """Dirty worktrees cannot receive CERTIFIED_RELEASE status; version truth is derived from 1.5.x."""
+    """Dirty worktrees cannot receive CERTIFIED_RELEASE status; version truth is PEP 440 >= 1.6."""
+    import re
+
     import ewm_engine
     from ewm_engine.experimental.causal import (
         SensitivityEValueResult,
@@ -308,7 +310,9 @@ def test_reproduction_certification_semantics_and_version_truth() -> None:
     )
     from ewm_engine.provenance.manifest import create_run_manifest
 
-    assert ewm_engine.__version__.startswith("1.5.")
+    assert re.match(r"^\d+\.\d+\.\d+", ewm_engine.__version__)
+    major, minor = (int(p) for p in ewm_engine.__version__.split(".")[:2])
+    assert (major, minor) >= (1, 6)
     manifest = create_run_manifest(seed=42)
     assert manifest.engine_version == ewm_engine.__version__
 

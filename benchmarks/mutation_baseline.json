@@ -2,8 +2,8 @@
   "schema_version": "1.0.0",
   "strategy": "selective_critical_deterministic_modules",
   "overall": {
-    "total_mutants": 12,
-    "killed_mutants": 12,
+    "total_mutants": 18,
+    "killed_mutants": 18,
     "survived_mutants": 0,
     "mutation_score_pct": 100.0
   },
@@ -124,6 +124,66 @@
           "mutant_id": "statistical_utilities.conformal_omit_finite_sample_correction",
           "module_family": "statistical_utilities",
           "description": "Omit finite-sample ceil((n+1)*(1-alpha))/n correction in ConformalIntervalPredictor",
+          "status": "killed"
+        }
+      ]
+    },
+    "ocel_interop": {
+      "total": 2,
+      "killed": 2,
+      "survived": 0,
+      "score_pct": 100.0,
+      "mutants": [
+        {
+          "mutant_id": "ocel_interop.skip_foreign_key_validation",
+          "module_family": "ocel_interop",
+          "description": "Suppress unsatisfied OCEL 2.0 E2O foreign-key constraint violations",
+          "status": "killed"
+        },
+        {
+          "mutant_id": "ocel_interop.drop_e2o_qualifier",
+          "module_family": "ocel_interop",
+          "description": "Drop E2O relationship qualifier during JSONOCEL 2.0 export",
+          "status": "killed"
+        }
+      ]
+    },
+    "enterprise_security": {
+      "total": 2,
+      "killed": 2,
+      "survived": 0,
+      "score_pct": 100.0,
+      "mutants": [
+        {
+          "mutant_id": "enterprise_security.accept_alg_none_jwt",
+          "module_family": "enterprise_security",
+          "description": "Accept unsigned alg=none JWT in OIDCJWKSAuthProvider",
+          "status": "killed"
+        },
+        {
+          "mutant_id": "enterprise_security.bypass_cross_tenant_isolation",
+          "module_family": "enterprise_security",
+          "description": "Ignore tenant_id namespace on BoundedStateStore.get",
+          "status": "killed"
+        }
+      ]
+    },
+    "causal_gcm_isolation": {
+      "total": 2,
+      "killed": 2,
+      "survived": 0,
+      "score_pct": 100.0,
+      "mutants": [
+        {
+          "mutant_id": "causal_gcm_isolation.leak_global_numpy_rng_state",
+          "module_family": "causal_gcm_isolation",
+          "description": "Skip restoring caller NumPy legacy RNG state after DoWhy-GCM call",
+          "status": "killed"
+        },
+        {
+          "mutant_id": "causal_gcm_isolation.allow_cyclic_dag",
+          "module_family": "causal_gcm_isolation",
+          "description": "Bypass acyclicity verification in validate_strict_dag",
           "status": "killed"
         }
       ]

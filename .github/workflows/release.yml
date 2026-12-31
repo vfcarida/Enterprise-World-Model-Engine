@@ -91,7 +91,7 @@ jobs:
           uv run --python /tmp/clean-test-env python scripts/test_doc_snippets.py
 
       - name: Generate CycloneDX SBOM (JSON)
-        run: uvx --from cyclonedx-bom cyclonedx-py environment --output-format json --outfile dist/cyclonedx-bom.json
+        run: uvx --from cyclonedx-bom cyclonedx-py environment --output-format JSON --output-file dist/cyclonedx-bom.json
 
       - name: Generate Syft SBOM (from built wheels)
         uses: anchore/sbom-action@f325610c9f50a54015d37c8d16cb3b0e2c8f4de0 # v0.18.0
