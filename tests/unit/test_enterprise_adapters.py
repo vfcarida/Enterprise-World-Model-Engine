@@ -283,3 +283,162 @@ def test_structured_json_audit_sink_origin_guard_and_rate_limiter_integration(
             subject="sys", tenant_id="default", action="ping", resource="/ping", decision="allow"
         )
     )
+
+
+def test_enterprise_adapters_edge_cases_and_validation_paths() -> None:
+    """Cover validation, malformed JWT, RS256/custom verifier, OriginGuard, and LRU eviction paths."""
+    now = 1_700_000_000.0
+    secret = b"edge-case-signing-secret-key"
+    single_jwks = {"keys": [{"kty": "oct", "kid": "k1", "k": _b64url(secret)}]}
+
+    # 1. Provider constructor validation
+    with pytest.raises(ValueError, match="jwks"):
+        OIDCJWKSAuthProvider(issuer="iss", audience="aud")
+
+    # 2. Bad JWKS fetcher payload & missing kid match
+    bad_jwks_provider = OIDCJWKSAuthProvider(
+        issuer="iss", audience="aud", jwks_fetcher=lambda: {"keys": "not-a-list"}, clock=lambda: now
+    )
+    tok_no_kid = create_hs256_jwt(
+        {"iss": "iss", "aud": "aud", "sub": "u1", "exp": now + 60}, secret
+    )
+    with pytest.raises(AuthenticationError, match="keys"):
+        bad_jwks_provider.authenticate({"Authorization": f"Bearer {tok_no_kid}"})
+
+    provider = OIDCJWKSAuthProvider(
+        issuer="iss",
+        audience="aud",
+        jwks=single_jwks,
+        allowed_algorithms=("HS256", "RS256", "ES256"),
+        clock=lambda: now,
+    )
+    # Valid JWT without kid matches single-key JWKS
+    p_no_kid = provider.authenticate({"Authorization": f"Bearer {tok_no_kid}"})
+    assert p_no_kid.subject == "u1"
+
+    # Unknown kid with no fetcher fails closed
+    tok_bad_kid = create_hs256_jwt(
+        {"iss": "iss", "aud": "aud", "sub": "u1", "exp": now + 60}, secret, kid="missing"
+    )
+    with pytest.raises(AuthenticationError, match="No matching signing key"):
+        provider.authenticate({"Authorization": f"Bearer {tok_bad_kid}"})
+
+    # Missing bearer / malformed JWT / invalid base64 / invalid JSON / non-dict payload
+    with pytest.raises(AuthenticationError, match="Missing Bearer"):
+        provider.authenticate({"Authorization": "Basic abc"})
+    with pytest.raises(AuthenticationError, match="Malformed JWT structure"):
+        provider.authenticate({"Authorization": "Bearer only.two"})
+    with pytest.raises(AuthenticationError, match="base64url"):
+        provider.authenticate({"Authorization": "Bearer ééé.@@@.###"})
+    with pytest.raises(AuthenticationError, match="Invalid JWT JSON"):
+        provider.authenticate(
+            {"Authorization": f"Bearer {_b64url(b'not-json')}.{_b64url(b'{}')}.sig"}
+        )
+    with pytest.raises(AuthenticationError, match="JSON objects"):
+        provider.authenticate({"Authorization": f"Bearer {_b64url(b'[]')}.{_b64url(b'{}')}.sig"})
+
+    # Future nbf, missing sub, string roles, non-seq roles/scopes, sequence scopes
+    tok_nbf = create_hs256_jwt(
+        {"iss": "iss", "aud": "aud", "sub": "u1", "exp": now + 600, "nbf": now + 300},
+        secret,
+        kid="k1",
+    )
+    with pytest.raises(AuthenticationError, match="nbf"):
+        provider.authenticate({"Authorization": f"Bearer {tok_nbf}"})
+
+    tok_no_sub = create_hs256_jwt(
+        {"iss": "iss", "aud": "aud", "sub": "   ", "exp": now + 600}, secret, kid="k1"
+    )
+    with pytest.raises(AuthenticationError, match="sub"):
+        provider.authenticate({"Authorization": f"Bearer {tok_no_sub}"})
+
+    tok_str_roles = create_hs256_jwt(
+        {
+            "iss": "iss",
+            "aud": "aud",
+            "sub": "u2",
+            "roles": "admin viewer",
+            "scope": ["read", "write"],
+            "exp": now + 600,
+        },
+        secret,
+        kid="k1",
+    )
+    p2 = provider.authenticate({"Authorization": f"Bearer {tok_str_roles}"})
+    assert p2.roles == ("admin", "viewer")
+    assert p2.scopes == ("read", "write")
+
+    tok_int_claims = create_hs256_jwt(
+        {"iss": "iss", "aud": "aud", "sub": "u3", "roles": 123, "scope": 456, "exp": now + 600},
+        secret,
+        kid="k1",
+    )
+    p3 = provider.authenticate({"Authorization": f"Bearer {tok_int_claims}"})
+    assert p3.roles == () and p3.scopes == ()
+
+    # Custom signature verifier, wrong kty for HS256/RS256, and unsupported algorithm
+    custom_prov = OIDCJWKSAuthProvider(
+        issuer="iss",
+        audience="aud",
+        jwks=single_jwks,
+        allowed_algorithms=("ES256",),
+        clock=lambda: now,
+        signature_verifier=lambda alg, jwk, msg, sig: alg == "ES256",
+    )
+    es_hdr = _b64url(json.dumps({"alg": "ES256", "kid": "k1"}).encode())
+    es_pay = _b64url(
+        json.dumps({"iss": "iss", "aud": "aud", "sub": "u4", "exp": now + 60}).encode()
+    )
+    assert (
+        custom_prov.authenticate({"Authorization": f"Bearer {es_hdr}.{es_pay}.sig"}).subject == "u4"
+    )
+
+    with pytest.raises(AuthenticationError, match="Unsupported JWT algorithm"):
+        provider.authenticate({"Authorization": f"Bearer {es_hdr}.{es_pay}.sig"})
+
+    rs_hdr = _b64url(json.dumps({"alg": "RS256", "kid": "k1"}).encode())
+    with pytest.raises(AuthenticationError, match="RSA"):
+        provider.authenticate({"Authorization": f"Bearer {rs_hdr}.{es_pay}.sig"})
+
+    bad_hs_prov = OIDCJWKSAuthProvider(
+        issuer="iss",
+        audience="aud",
+        jwks={"keys": [{"kty": "RSA", "kid": "k1"}]},
+        clock=lambda: now,
+    )
+    with pytest.raises(AuthenticationError, match="oct"):
+        bad_hs_prov.authenticate(
+            {
+                "Authorization": f"Bearer {create_hs256_jwt({'iss': 'iss', 'aud': 'aud', 'sub': 'u', 'exp': now + 60}, secret, kid='k1')}"
+            }
+        )
+    # RS256 with RSA JWK missing n/e parameters
+    with pytest.raises(AuthenticationError):
+        bad_hs_prov.authenticate({"Authorization": f"Bearer {rs_hdr}.{es_pay}.sig"})
+
+    # 3. StructuredJsonAuditSink constructor guard
+    with pytest.raises(ValueError, match="at least one"):
+        StructuredJsonAuditSink()
+
+    # 4. OriginGuard blank entries, empty list, optional header, wildcard allow
+    with pytest.raises(ValueError, match="at least one"):
+        OriginGuard(["", "   "])
+    opt_guard = OriginGuard(["", "https://ok.example/"], require_origin_header=False)
+    assert opt_guard.validate({}) is None
+    wild_guard = OriginGuard(["*"], allow_wildcard=True)
+    assert wild_guard.validate({"Origin": "https://any.example"}) == "https://any.example"
+
+    # 5. TokenBucketRateLimiter validation, zero-cost allow, and LRU key eviction
+    with pytest.raises(ValueError, match="rate_per_second"):
+        TokenBucketRateLimiter(rate_per_second=0.0, capacity=1.0)
+    with pytest.raises(ValueError, match="capacity"):
+        TokenBucketRateLimiter(rate_per_second=1.0, capacity=0.0)
+    with pytest.raises(ValueError, match="max_keys"):
+        TokenBucketRateLimiter(rate_per_second=1.0, capacity=1.0, max_keys=0)
+
+    lru = TokenBucketRateLimiter(rate_per_second=1.0, capacity=2.0, max_keys=2, clock=lambda: now)
+    assert lru.allow("k1", cost=0.0) == (True, 0.0)
+    assert lru.allow("k1")[0] is True
+    assert lru.allow("k2")[0] is True
+    assert lru.allow("k3")[0] is True  # Evicts oldest key k1
+    assert len(lru._buckets) == 2
